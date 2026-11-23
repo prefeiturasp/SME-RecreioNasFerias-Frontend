@@ -526,6 +526,6 @@ describe('MenuLateral', () => {
 
     const navegacao = screen.getByRole('navigation')
     expect(within(navegacao).getAllByRole('list')).toHaveLength(3)
-    expect(within(navegacao).getAllByRole('listitem')).toHaveLength(6)
+    expect(within(navegacao).getAllByRole('listitem')).toHaveLength(7)
   })
 })
