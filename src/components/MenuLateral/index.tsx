@@ -34,6 +34,11 @@ const ITENS_CADASTROS = [
     caminho: '/polos-parceiros',
     permissao: PERMISSOES.visualizarPolos,
   },
+  {
+    rotulo: 'Cadastro de Servidores',
+    caminho: '/servidores',
+    permissao: PERMISSOES.visualizarPolos,
+  },
 ] as const
 
 const ITENS_INSCRICOES = [
