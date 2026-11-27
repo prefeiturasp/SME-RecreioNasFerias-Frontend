@@ -396,7 +396,7 @@ describe('ServidorForm', () => {
     cadastrarServidorMock.mockRejectedValue({
       response: {
         status: 400,
-        data: { detalhe: 'Erro: já existe servidor cadastrado com este RF.' },
+        data: { detalhe: 'Já existe servidor cadastrado com este RF.' },
       },
     })
     renderServidorForm()
@@ -411,7 +411,7 @@ describe('ServidorForm', () => {
         id: 'erro-cadastro-servidor',
         variant: 'destructive',
         title: 'Erro ao salvar Servidor',
-        description: 'Erro: já existe servidor cadastrado com este RF.',
+        description: 'Já existe servidor cadastrado com este RF.',
       })
     })
     expect(dismissToastMock).not.toHaveBeenCalledWith('erro-cadastro-servidor')

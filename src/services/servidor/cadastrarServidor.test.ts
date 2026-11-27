@@ -52,7 +52,7 @@ describe('cadastrarServidor', () => {
     apiPostMock.mockRejectedValue({
       response: {
         status: 400,
-        data: { detalhe: 'Erro: já existe servidor cadastrado com este RF.' },
+        data: { detalhe: 'Já existe servidor cadastrado com este RF.' },
       },
     })
 
@@ -60,7 +60,7 @@ describe('cadastrarServidor', () => {
       {
         response: {
           data: {
-            detalhe: 'Erro: já existe servidor cadastrado com este RF.',
+            detalhe: 'Já existe servidor cadastrado com este RF.',
           },
         },
       },
