@@ -112,6 +112,7 @@ export type Inscricao = {
 export type FiltrosIncricoesParticipantes = {
   codigo_eol: string
   cpf: string
+  cpf_participante: string
   grupo: string
   nome_participante: string
   polo: string
@@ -123,6 +124,7 @@ export const FILTROS_LISTAGEM_INSCRICOES_PARTICIPANTES_INICIAIS: FiltrosIncricoe
   {
     codigo_eol: '',
     cpf: '',
+    cpf_participante: '',
     grupo: '',
     nome_participante: '',
     polo: '',
@@ -135,12 +137,22 @@ export type EdicaoResumoInscricao = {
   nome: string
 }
 
-export type InscricaoApi = Omit<Inscricao, 'edicao'> & {
+export type InscricaoApi = Pick<
+  Inscricao,
+  | 'uuid'
+  | 'polo'
+  | 'tipo_estudante'
+  | 'tipo_estudante_label'
+  | 'grupo'
+  | 'grupo_label'
+  | 'codigo_eol'
+  | 'nome_participante'
+  | 'status'
+  | 'status_label'
+> & {
   edicao: EdicaoResumoInscricao | null
-  grupo_label: string
-  status_label: string
-  polo_nome: string
-  tipo_estudante_label: string
+  polo_nome: string | null
+  cpf_participante_mascarado: string | null
 }
 
 export type InscricoesParticipantesPaginada = {

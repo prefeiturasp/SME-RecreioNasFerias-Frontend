@@ -42,6 +42,7 @@ export const useInscricoesParticipantesStore =
     aplicarFiltros: () =>
       set((estado) => ({
         filtrosAplicados: { ...estado.filtros },
+        paginaAtual: 1,
       })),
 
     limparFiltros: () =>

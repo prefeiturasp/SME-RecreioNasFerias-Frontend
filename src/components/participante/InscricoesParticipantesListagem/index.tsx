@@ -37,10 +37,10 @@ const COLUNAS = [
     renderizar: (inscricao) => inscricao.codigo_eol ?? '-',
   },
   {
-    id: 'cpf',
-    rotulo: 'CPF',
-    valorOrdenacao: (inscricao) => inscricao.cpf ?? '',
-    renderizar: (inscricao) => inscricao.cpf ?? '-',
+    id: 'cpf_participante_mascarado',
+    rotulo: 'CPF do Participante',
+    valorOrdenacao: (inscricao) => inscricao.cpf_participante_mascarado ?? '',
+    renderizar: (inscricao) => inscricao.cpf_participante_mascarado ?? '-',
   },
   {
     id: 'nome_participante',

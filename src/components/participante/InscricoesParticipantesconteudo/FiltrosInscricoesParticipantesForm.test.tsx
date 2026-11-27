@@ -69,14 +69,20 @@ describe('FiltrosInscricoesParticipantesForm', () => {
     expect(
       screen.getByPlaceholderText('Digite o Código EOL'),
     ).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Digite o CPF')).toBeInTheDocument()
+    expect(
+      screen.getByRole('searchbox', { name: 'Filtrar por CPF do Responsável' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('searchbox', {
+        name: 'Filtrar por CPF do Participante',
+      }),
+    ).toBeInTheDocument()
     expect(
       screen.getByPlaceholderText('Digite o Nome do Participante'),
     ).toBeInTheDocument()
     expect(screen.getByText('Filtrar por Agrupamento')).toBeInTheDocument()
     expect(screen.getByText('Filtrar por Status')).toBeInTheDocument()
 
-    // Botões de ação
     expect(
       screen.getByRole('button', { name: /limpar filtros/i }),
     ).toBeInTheDocument()
@@ -197,15 +203,49 @@ describe('FiltrosInscricoesParticipantesForm', () => {
     const user = userEvent.setup()
     render(<FiltrosInscricoesParticipantesForm />)
 
-    const inputCpf = screen.getByPlaceholderText('Digite o CPF')
+    const inputCpf = screen.getByRole('searchbox', {
+      name: 'Filtrar por CPF do Responsável',
+    })
     await user.type(inputCpf, '12345678901')
 
-    // O input exibe formatado (dependendo da máscara, ex: 123.456.789-01)
     expect(inputCpf).toHaveValue('123.456.789-01')
-    // A store deve armazenar apenas os dígitos limpos
     expect(useInscricoesParticipantesStore.getState().filtros.cpf).toBe(
       '12345678901',
     )
+  })
+
+  it('deve aplicar e limpar os filtros de CPF de forma independente', async () => {
+    const user = userEvent.setup()
+    render(<FiltrosInscricoesParticipantesForm />)
+    const cpfResponsavel = screen.getByRole('searchbox', {
+      name: 'Filtrar por CPF do Responsável',
+    })
+    const cpfParticipante = screen.getByRole('searchbox', {
+      name: 'Filtrar por CPF do Participante',
+    })
+
+    await user.type(cpfResponsavel, '98765432100')
+    await user.type(cpfParticipante, 'abc123456789019')
+    expect(cpfResponsavel).toHaveValue('987.654.321-00')
+    expect(cpfParticipante).toHaveValue('123.456.789-01')
+
+    await user.click(screen.getByRole('button', { name: 'Filtrar' }))
+    expect(
+      useInscricoesParticipantesStore.getState().filtrosAplicados,
+    ).toMatchObject({
+      cpf: '98765432100',
+      cpf_participante: '12345678901',
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Limpar Filtros' }))
+    expect(cpfResponsavel).toHaveValue('')
+    expect(cpfParticipante).toHaveValue('')
+    expect(
+      useInscricoesParticipantesStore.getState().filtrosAplicados,
+    ).toMatchObject({
+      cpf: '',
+      cpf_participante: '',
+    })
   })
 
   it('deve acionar limparFiltros ao clicar no botão Limpar Filtros', async () => {

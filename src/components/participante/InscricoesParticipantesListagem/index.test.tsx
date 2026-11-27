@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { BrowserRouter } from 'react-router-dom'
@@ -28,7 +28,7 @@ const dadosMock = {
       tipo_estudante_label: 'Regular',
       polo_nome: 'Polo Central',
       codigo_eol: 12345,
-      cpf: '123.456.789-00',
+      cpf_participante_mascarado: '123.XXX.XXX-00',
       nome_participante: 'João da Silva',
       grupo: 'A',
       grupo_label: 'Grupo A',
@@ -76,15 +76,19 @@ describe('InscricoesParticipantesListagem', () => {
 
     renderInscricoesParticipantesListagem()
 
-    // Verifica o título da seção
     expect(
       screen.getByRole('heading', { name: /listagem de participantes/i }),
     ).toBeInTheDocument()
 
-    // Verifica se os dados do participante aparecem na tabela
     expect(screen.getByText('João da Silva')).toBeInTheDocument()
     expect(screen.getByText('Polo Central')).toBeInTheDocument()
-    expect(screen.getByText('123.456.789-00')).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: /cpf do participante/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('123.XXX.XXX-00')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('columnheader', { name: /cpf do responsável/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('deve renderizar o botão de ação (edição) com o link e acessibilidade corretos', () => {
@@ -148,7 +152,7 @@ describe('InscricoesParticipantesListagem', () => {
         polo_nome: undefined,
         polo: 'Polo Alternativo',
         codigo_eol: undefined,
-        cpf: undefined,
+        cpf_participante_mascarado: null,
         nome_participante: 'Ana Souza',
         grupo: 'B',
         grupo_label: 'Grupo B',
@@ -166,9 +170,12 @@ describe('InscricoesParticipantesListagem', () => {
 
     expect(screen.getByText('Ana Souza')).toBeInTheDocument()
     expect(screen.getByText('Polo Alternativo')).toBeInTheDocument()
-    // Como CPF e codigo_eol estão undefined, testa os fallbacks '-'
-    const celulasVazias = screen.getAllByText('-')
-    expect(celulasVazias.length).toBeGreaterThan(0)
+    const colunaCpf = screen.getByRole<HTMLTableCellElement>('columnheader', {
+      name: /cpf do participante/i,
+    })
+    const linha = screen.getByRole('row', { name: /ana souza/i })
+    const celulaCpf = within(linha).getAllByRole('cell')[colunaCpf.cellIndex]
+    expect(celulaCpf).toHaveTextContent(/^\s*-\s*$/)
   })
 
   it('deve chamar a função de alterar itens por página e resetar a página atual para 1', async () => {
@@ -189,7 +196,6 @@ describe('InscricoesParticipantesListagem', () => {
 
   it('deve executar as funções de valorOrdenacao e renderizar os fallbacks das colunas', async () => {
     const user = userEvent.setup()
-    // Injeta dados com valores variados para cobrir os operadores lógicos (??) das colunas
     const dadosComplexos = {
       count: 2,
       results: [
@@ -200,7 +206,7 @@ describe('InscricoesParticipantesListagem', () => {
           polo_nome: undefined,
           polo: undefined,
           codigo_eol: undefined,
-          cpf: undefined,
+          cpf_participante_mascarado: null,
           nome_participante: undefined,
           grupo: undefined,
           grupo_label: undefined,
@@ -214,7 +220,7 @@ describe('InscricoesParticipantesListagem', () => {
           polo_nome: undefined,
           polo: 'Polo alternativo',
           codigo_eol: undefined,
-          cpf: undefined,
+          cpf_participante_mascarado: null,
           nome_participante: undefined,
           grupo: undefined,
           grupo_label: undefined,
@@ -235,7 +241,7 @@ describe('InscricoesParticipantesListagem', () => {
       'tipo de estudante',
       'polo de inscrição',
       'código eol',
-      'cpf',
+      'cpf do participante',
       'nome do participante',
       'agrupamento',
       'status',
