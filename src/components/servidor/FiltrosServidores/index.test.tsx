@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGetCargos } from '@/hooks/useGetCargos'
 import { useGetTiposPerfil } from '@/hooks/useGetTiposPerfil'
 import { useGetServidores } from '@/hooks/useGetServidores'
@@ -142,6 +142,10 @@ describe('FiltrosServidores', () => {
     } as unknown as ReturnType<typeof useGetTiposPerfil>)
   })
 
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('deve renderizar o título, campos de filtro e botões de ação', () => {
     render(<FiltrosServidoresComponent />)
 
@@ -195,6 +199,19 @@ describe('FiltrosServidores', () => {
     })
   })
 
+  it('deve atualizar unidade_lotacao ao alterar o campo correspondente', () => {
+    render(<FiltrosServidoresComponent />)
+
+    fireEvent.change(screen.getByLabelText('Unidade de lotação/exercício'), {
+      target: { value: 'EMEF Exemplo' },
+    })
+
+    expect(definirFiltrosMock).toHaveBeenCalledWith({
+      ...filtrosIniciaisMock,
+      unidade_lotacao: 'EMEF Exemplo',
+    })
+  })
+
   it('deve renderizar opções de cargos e atualizar o filtro ao selecionar', () => {
     render(<FiltrosServidoresComponent />)
 
@@ -211,6 +228,34 @@ describe('FiltrosServidores', () => {
     })
   })
 
+  it('deve renderizar opções de perfil de acesso e atualizar ao selecionar', () => {
+    vi.mocked(useGetTiposPerfil).mockReturnValue({
+      data: [
+        {
+          id: 1,
+          codigo: 'ADMINISTRADOR',
+          nome: 'Administrador',
+          descricao: 'Acesso administrativo',
+          permissoes: [],
+        },
+      ],
+    } as unknown as ReturnType<typeof useGetTiposPerfil>)
+
+    render(<FiltrosServidoresComponent />)
+
+    const selectPerfil = screen.getByLabelText('Perfil de acesso')
+    expect(
+      within(selectPerfil).getByRole('option', { name: 'Administrador' }),
+    ).toBeInTheDocument()
+
+    fireEvent.change(selectPerfil, { target: { value: 'ADMINISTRADOR' } })
+
+    expect(definirFiltrosMock).toHaveBeenCalledWith({
+      ...filtrosIniciaisMock,
+      perfil_acesso: 'ADMINISTRADOR',
+    })
+  })
+
   it('deve exibir opção de carregamento quando não houver cargos', () => {
     vi.mocked(useGetCargos).mockReturnValue({
       data: [],
@@ -222,6 +267,50 @@ describe('FiltrosServidores', () => {
     expect(
       within(selectCargo).getByRole('option', { name: 'Carregando...' }),
     ).toBeInTheDocument()
+  })
+
+  it('deve usar listas vazias quando dados de cargos e perfis ainda não estiverem disponíveis', () => {
+    vi.mocked(useGetCargos).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof useGetCargos>)
+    vi.mocked(useGetTiposPerfil).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof useGetTiposPerfil>)
+
+    render(<FiltrosServidoresComponent />)
+
+    expect(
+      within(screen.getByLabelText('Cargo')).getByRole('option', {
+        name: 'Carregando...',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Perfil de acesso')).toBeInTheDocument()
+  })
+
+  it('usa os resultados quando a consulta de servidores retorna dados paginados', () => {
+    const servidores = [{ uuid: 'srv-1', nome_completo: 'Ana' }]
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(useGetServidores).mockReturnValue({
+      data: {
+        count: 1,
+        results: servidores,
+      },
+    } as unknown as ReturnType<typeof useGetServidores>)
+
+    render(<FiltrosServidoresComponent />)
+
+    expect(logSpy).toHaveBeenCalledWith(servidores)
+  })
+
+  it('usa uma lista vazia quando a consulta de servidores ainda não tem dados', () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(useGetServidores).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof useGetServidores>)
+
+    render(<FiltrosServidoresComponent />)
+
+    expect(logSpy).toHaveBeenCalledWith([])
   })
 
   it('deve chamar aplicarFiltros ao clicar em Filtrar e limparFiltros ao clicar em Limpar Filtros', () => {
