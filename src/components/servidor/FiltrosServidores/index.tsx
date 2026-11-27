@@ -101,10 +101,10 @@ export function FiltrosServidores() {
             opcoes={
               cargos.length === 0
                 ? [{ value: 'loading', label: 'Carregando...' }]
-                : (cargos.map((cargo) => ({
+                : cargos.map((cargo) => ({
                     value: cargo.codigoCargo,
                     label: cargo.nomeCargo,
-                  })) ?? [])
+                  }))
             }
             onValorChange={(valor) => atualizarCampo('cargo', valor)}
           />

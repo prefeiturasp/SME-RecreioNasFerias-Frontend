@@ -20,7 +20,11 @@ export type ServidorApi = {
   unidade_lotacao: string
   email: string
   cpf: string
-  cargo: string
+  cargo: {
+    uuid: string
+    codigo_cargo: string
+    descricao_cargo: string
+  }
   perfis: {
     codigo: string
     nome: string

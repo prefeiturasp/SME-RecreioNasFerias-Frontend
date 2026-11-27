@@ -5,6 +5,7 @@ import { MapaVisual } from '../../components/MapaVisual'
 import { Button } from '@/components/ui/button'
 import IconeSetaVoltar from '@/assets/icone-seta-voltar.png'
 import { FiltrosServidores } from '@/components/servidor/FiltrosServidores'
+import { TabelaServidores } from '@/components/servidor/TabelaServidores'
 
 const NIVEIS_MAPA_VISUAL = [
   { rotulo: 'Início', caminho: '/inicio' },
@@ -49,6 +50,8 @@ export default function PaginaServidores() {
             </div>
 
             <FiltrosServidores />
+
+            <TabelaServidores />
           </section>
         </div>
       </section>

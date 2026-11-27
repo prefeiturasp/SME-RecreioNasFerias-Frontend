@@ -9,8 +9,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react'
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  InfoIcon,
+} from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { DefinicaoColuna } from './types'
 
@@ -96,10 +106,14 @@ function IconeDirecaoOrdenacao({
   direcao,
 }: Readonly<{ colunaAtiva: boolean; direcao: DirecaoOrdenacao }>) {
   if (!colunaAtiva) {
-    return <ArrowUpDownIcon className="text-placeholder" />
+    return <ArrowUpDownIcon className="size-3.5 text-placeholder" />
   }
 
-  return direcao === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />
+  return direcao === 'asc' ? (
+    <ArrowUpIcon className="size-3.5" />
+  ) : (
+    <ArrowDownIcon className="size-3.5" />
+  )
 }
 
 function calcularEstadoSelecao(
@@ -158,7 +172,7 @@ export function TabelaListagem<T>({
 
   const itensOrdenados = useMemo(() => {
     const definicaoColuna = colunas.find(
-      (coluna) => coluna.id === colunaOrdenacao,
+      (coluna) => coluna.id === colunaOrdenacao && coluna.ordenavel !== false,
     )
 
     if (!definicaoColuna) {
@@ -294,40 +308,85 @@ export function TabelaListagem<T>({
                 </TableHead>
               ) : null}
 
-              {colunas.map(({ id, rotulo }) => {
-                const colunaAtiva = colunaOrdenacao === id
+              {colunas.map(
+                ({ id, rotulo, descricaoTooltip, ordenavel = true }) => {
+                  const colunaAtiva = colunaOrdenacao === id
 
-                return (
-                  <TableHead
-                    key={id}
-                    scope="col"
-                    aria-sort={ariaSortDaColuna(colunaAtiva, direcaoOrdenacao)}
-                    className="h-auto border border-border px-4 py-3 font-bold"
-                  >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className={cn(
-                        'font-bold',
-                        colunaAtiva && 'text-brand-dark',
-                      )}
-                      aria-label={rotuloBotaoOrdenacao(
-                        rotulo,
+                  return (
+                    <TableHead
+                      key={id}
+                      scope="col"
+                      aria-sort={ariaSortDaColuna(
                         colunaAtiva,
                         direcaoOrdenacao,
                       )}
-                      onClick={() => alternarOrdenacao(id)}
+                      className="h-auto border border-border px-4 py-3 font-bold"
                     >
-                      {rotulo}
-                      <IconeDirecaoOrdenacao
-                        colunaAtiva={colunaAtiva}
-                        direcao={direcaoOrdenacao}
-                      />
-                    </Button>
-                  </TableHead>
-                )
-              })}
+                      <div className="flex w-full items-center justify-between">
+                        <div className="flex items-center">
+                          {ordenavel ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className={cn(
+                                'justify-start px-0 font-bold',
+                                colunaAtiva && 'text-brand-dark',
+                              )}
+                              aria-label={rotuloBotaoOrdenacao(
+                                rotulo,
+                                colunaAtiva,
+                                direcaoOrdenacao,
+                              )}
+                              onClick={() => alternarOrdenacao(id)}
+                            >
+                              {rotulo}
+                            </Button>
+                          ) : (
+                            <span className="px-0 font-bold">{rotulo}</span>
+                          )}
+                          {descricaoTooltip ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                type="button"
+                                aria-label={`Informação sobre ${rotulo}`}
+                                className={cn(
+                                  'inline-flex size-6 shrink-0 items-center justify-center',
+                                  colunaAtiva
+                                    ? 'text-brand-dark'
+                                    : 'text-placeholder',
+                                )}
+                              >
+                                <InfoIcon
+                                  aria-hidden="true"
+                                  className="size-4"
+                                />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {descricaoTooltip}
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : null}
+                        </div>
+                        {ordenavel ? (
+                          <span
+                            className={
+                              colunaAtiva
+                                ? 'shrink-0 text-brand-dark'
+                                : 'shrink-0 text-placeholder'
+                            }
+                          >
+                            <IconeDirecaoOrdenacao
+                              colunaAtiva={colunaAtiva}
+                              direcao={direcaoOrdenacao}
+                            />
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableHead>
+                  )
+                },
+              )}
 
               {renderizarAcoes ? (
                 <TableHead
