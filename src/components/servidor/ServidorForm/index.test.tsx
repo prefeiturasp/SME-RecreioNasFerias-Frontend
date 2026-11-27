@@ -326,12 +326,7 @@ describe('ServidorForm', () => {
     expect(
       await screen.findAllByText('Este campo é obrigatório.'),
     ).not.toHaveLength(0)
-    expect(toastMock).toHaveBeenCalledWith({
-      id: 'erro-cadastro-servidor',
-      variant: 'destructive',
-      title: 'Erro ao salvar Servidor',
-      description: 'Preencha os campos obrigatórios e tente novamente.',
-    })
+    expect(toastMock).not.toHaveBeenCalled()
   })
 
   it('cadastra o servidor e volta para a listagem', async () => {
@@ -437,11 +432,9 @@ describe('ServidorForm', () => {
 
     expect(screen.getByLabelText(/cargo/i)).toHaveValue('')
     expect(cadastrarServidorMock).not.toHaveBeenCalled()
-    expect(toastMock).toHaveBeenCalledWith({
-      id: 'erro-cadastro-servidor',
-      variant: 'destructive',
-      title: 'Erro ao salvar Servidor',
-      description: 'Preencha os campos obrigatórios e tente novamente.',
-    })
+    expect(
+      await screen.findByText('Este campo é obrigatório.'),
+    ).toBeInTheDocument()
+    expect(toastMock).not.toHaveBeenCalled()
   })
 })

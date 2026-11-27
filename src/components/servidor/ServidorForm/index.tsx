@@ -20,8 +20,6 @@ const ROTA_SERVIDORES = '/servidores'
 const TOAST_ERRO_CADASTRO_ID = 'erro-cadastro-servidor'
 const TOAST_CONSULTA_ID = 'consulta-servidor'
 const TOAST_SUCESSO_ID = 'servidor-cadastrado'
-const MENSAGEM_CAMPOS_OBRIGATORIOS =
-  'Preencha os campos obrigatórios e tente novamente.'
 
 const VALORES_INICIAIS: FormValues = {
   rf: '',
@@ -161,15 +159,6 @@ export function ServidorForm() {
     dismissToast(TOAST_CONSULTA_ID)
   }
 
-  function aoInvalidar() {
-    showToast({
-      id: TOAST_ERRO_CADASTRO_ID,
-      variant: 'destructive',
-      title: 'Erro ao salvar Servidor',
-      description: MENSAGEM_CAMPOS_OBRIGATORIOS,
-    })
-  }
-
   function onSubmit(data: FormValues) {
     const manterNaTela = cadastrarNovo.current
 
@@ -196,12 +185,12 @@ export function ServidorForm() {
 
   function handleFormSubmit(event: SubmitEvent<HTMLFormElement>) {
     cadastrarNovo.current = false
-    void form.handleSubmit(onSubmit, aoInvalidar)(event)
+    void form.handleSubmit(onSubmit)(event)
   }
 
   function salvarECadastrarNovo() {
     cadastrarNovo.current = true
-    void form.handleSubmit(onSubmit, aoInvalidar)()
+    void form.handleSubmit(onSubmit)()
   }
 
   const opcoesPerfil = (perfisQuery.data ?? []).map((perfil) => ({
