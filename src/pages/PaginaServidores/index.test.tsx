@@ -34,6 +34,10 @@ vi.mock('@/components/servidor/FiltrosServidores', () => ({
   FiltrosServidores: () => <div data-testid="filtros-servidores" />,
 }))
 
+vi.mock('@/components/servidor/TabelaServidores', () => ({
+  TabelaServidores: () => <div data-testid="tabela-servidores" />,
+}))
+
 describe('PaginaServidores', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -51,6 +55,7 @@ describe('PaginaServidores', () => {
       'Início / Cadastros / Servidores',
     )
     expect(screen.getByTestId('filtros-servidores')).toBeInTheDocument()
+    expect(screen.getByTestId('tabela-servidores')).toBeInTheDocument()
   })
 
   it('deve navegar para /inicio ao clicar no botão Voltar', () => {
