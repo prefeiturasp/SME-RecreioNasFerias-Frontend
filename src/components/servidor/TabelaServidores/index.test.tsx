@@ -257,7 +257,7 @@ describe('TabelaServidores', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('exibe "-" para campos opcionais ausentes e oculta o botão de copiar para e-mail inválido', () => {
+  it('exibe "-" para campos opcionais ausentes e permite copiar o e-mail recebido', () => {
     const servidorIncompleto: ServidorApi = {
       uuid: 'srv-2',
       nome_completo: null as unknown as string,
@@ -284,8 +284,8 @@ describe('TabelaServidores', () => {
 
     expect(screen.getByText('email-invalido')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /Copiar e-mail/i }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: 'Copiar e-mail email-invalido' }),
+    ).toBeInTheDocument()
     expect(screen.getAllByText('-').length).toBeGreaterThanOrEqual(5)
   })
 

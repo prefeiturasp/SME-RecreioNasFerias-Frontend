@@ -18,7 +18,6 @@ import { CopyIcon } from 'lucide-react'
 
 function CopyEmail({ email }: Readonly<{ email: string }>) {
   const { showToast } = useToast()
-  const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 
   async function copiarEmail() {
     try {
@@ -43,7 +42,7 @@ function CopyEmail({ email }: Readonly<{ email: string }>) {
   return (
     <div className="flex w-full items-center justify-between gap-2">
       <span className="min-w-0 break-all">{email || '-'}</span>
-      {emailValido ? (
+      {email ? (
         <Tooltip>
           <TooltipTrigger
             type="button"

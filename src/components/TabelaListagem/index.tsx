@@ -15,14 +15,10 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  InfoIcon,
-} from 'lucide-react'
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { DefinicaoColuna } from './types'
+import { IconeIndicadorMapa } from '@/components/icons'
 
 type DirecaoOrdenacao = 'asc' | 'desc'
 type ModoPaginacao = 'cliente' | 'servidor'
@@ -357,10 +353,7 @@ export function TabelaListagem<T>({
                                     : 'text-placeholder',
                                 )}
                               >
-                                <InfoIcon
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
+                                <IconeIndicadorMapa aria-hidden="true" />
                               </TooltipTrigger>
                               <TooltipContent>
                                 {descricaoTooltip}
