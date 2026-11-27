@@ -37,7 +37,7 @@ const ITENS_CADASTROS = [
   {
     rotulo: 'Cadastro de Servidores',
     caminho: '/servidores',
-    permissao: PERMISSOES.visualizarPolos,
+    permissao: PERMISSOES.visualizarUsuarios,
   },
 ] as const
 
