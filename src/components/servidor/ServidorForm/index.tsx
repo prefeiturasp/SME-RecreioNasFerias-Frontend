@@ -226,7 +226,7 @@ export function ServidorForm() {
             onSearch={consultarServidor}
             onChange={handleRfChange}
             isLoading={consulta.isPending}
-            maxLength={32}
+            maxLength={7}
             rotuloBusca="Registro Funcional (RF)"
           />
           <FormField

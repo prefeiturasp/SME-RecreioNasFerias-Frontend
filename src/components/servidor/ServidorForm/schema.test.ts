@@ -24,6 +24,15 @@ describe('ServidorForm schema', () => {
     ).toBe(true)
   })
 
+  it('rejeita RF com mais de 7 dígitos ou com letra', () => {
+    expect(
+      formSchema.safeParse({ ...dadosValidos, rf: '12345678' }).success,
+    ).toBe(false)
+    expect(
+      formSchema.safeParse({ ...dadosValidos, rf: '12a4567' }).success,
+    ).toBe(false)
+  })
+
   it('rejeita campos vazios ou só com espaços', () => {
     const resultado = formSchema.safeParse({
       rf: ' ',

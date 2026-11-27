@@ -229,6 +229,15 @@ describe('ServidorForm', () => {
     expect(screen.getByLabelText(/cpf/i)).toHaveAttribute('readonly')
   })
 
+  it('limita o RF a 7 dígitos e descarta letras', async () => {
+    const usuario = criarUsuario()
+    renderServidorForm()
+
+    await usuario.type(campoRf(), '12345678a')
+
+    expect(campoRf()).toHaveValue('1234567')
+  })
+
   it('não consulta quando o RF está vazio', async () => {
     const usuario = criarUsuario()
     renderServidorForm()
