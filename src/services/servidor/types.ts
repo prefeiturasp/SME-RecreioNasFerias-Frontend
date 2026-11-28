@@ -60,3 +60,44 @@ export type Cargo = {
   codigoCargo: string
   nomeCargo: string
 }
+
+export type CargoConsulta = {
+  codigo_cargo: number
+  descricao_cargo: string
+}
+
+export type ServidorConsultado = {
+  rf: string
+  nome_completo: string
+  unidade_lotacao: string
+  cargo: CargoConsulta | null
+  email: string
+  cpf: string
+}
+
+export type CargoServidor = {
+  uuid: string
+  codigo_cargo: number
+  descricao_cargo: string
+}
+
+export type PerfilServidor = {
+  codigo: string
+  nome: string
+}
+
+export type ServidorCadastrado = {
+  uuid: string
+  rf: string
+  nome_completo: string
+  email: string
+  cpf: string
+  unidade_lotacao: string
+  cargo: CargoServidor | null
+  perfis: PerfilServidor[]
+}
+
+export type DadosCadastroServidor = {
+  rf: string
+  tipoPerfil: string
+}

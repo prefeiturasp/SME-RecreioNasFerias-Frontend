@@ -15,6 +15,7 @@ import PaginaEdicoesPrograma from '../pages/PaginaEdicoesPrograma'
 import PaginaInicial from '../pages/PaginaInicial'
 import PaginaLogin from '../pages/PaginaLogin'
 import PaginaServidores from '@/pages/PaginaServidores'
+import PaginaCadastrarServidor from '@/pages/PaginaCadastrarServidor'
 
 export function RotasAplicacao() {
   return (
@@ -129,8 +130,16 @@ export function RotasAplicacao() {
       <Route
         path="/servidores"
         element={
-          <RotaProtegida>
+          <RotaProtegida permissao={PERMISSOES.visualizarUsuarios}>
             <PaginaServidores />
+          </RotaProtegida>
+        }
+      />
+      <Route
+        path="/cadastrar-servidor"
+        element={
+          <RotaProtegida permissao={PERMISSOES.criarUsuarios}>
+            <PaginaCadastrarServidor />
           </RotaProtegida>
         }
       />

@@ -113,6 +113,10 @@ function renderRotas(initialEntry: string) {
   )
 }
 
+vi.mock('../services/servidor/listarTiposPerfil', () => ({
+  listarTiposPerfil: vi.fn().mockResolvedValue([]),
+}))
+
 vi.mock('../services/definicaoPolo/listarDefinicoesPolo', () => ({
   listarDefinicoesPolo: vi.fn().mockResolvedValue({
     count: 0,
@@ -443,6 +447,56 @@ describe('RotasAplicacao', () => {
     expect(
       screen.queryByRole('heading', { name: /editar participante/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it('redireciona para /inicio ao cadastrar servidor sem a permissão', () => {
+    definirSessaoAutenticacao({
+      token: 'eyJ-token',
+      rf: '1234567',
+      nome: 'USUARIO TESTE',
+      descricaoCargo: 'CARGO TESTE',
+      perfis: [],
+      permissoes: [PERMISSOES.visualizarUsuarios],
+    })
+
+    renderRotas('/cadastrar-servidor')
+
+    const mapa = screen.getByRole('navigation', { name: /mapa do site/i })
+    expect(mapa).toHaveTextContent('Início')
+    expect(mapa).not.toHaveTextContent('Cadastrar servidor')
+    expect(
+      screen.queryByRole('heading', { name: /cadastrar servidor/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('renderiza a página Cadastrar servidor na rota /cadastrar-servidor quando autenticado', async () => {
+    definirSessaoAutenticacao({
+      token: 'eyJ-token',
+      rf: '1234567',
+      nome: 'USUARIO TESTE',
+      descricaoCargo: 'CARGO TESTE',
+      perfis: [],
+      permissoes: [PERMISSOES.criarUsuarios],
+    })
+
+    renderRotas('/cadastrar-servidor')
+
+    const mapa = screen.getByRole('navigation', { name: /mapa do site/i })
+    expect(mapa).toHaveTextContent('Início')
+    expect(mapa).toHaveTextContent('Cadastros')
+    expect(mapa).toHaveTextContent('Cadastro de Servidores')
+    expect(mapa).toHaveTextContent('Cadastrar servidor')
+    expect(
+      screen.getByRole('heading', { name: /cadastrar servidor/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: /voltar para cadastro de servidores/i,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('textbox', { name: /registro funcional/i }),
+    ).toBeInTheDocument()
   })
 
   it('renderiza a página Editar Participante na rota /editar-participante/:idInscricao quando autenticado', () => {

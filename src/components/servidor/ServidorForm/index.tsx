@@ -1,0 +1,294 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import type { AxiosError } from 'axios'
+import { useEffect, useRef, type ReactNode, type SubmitEvent } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { useNavigate } from 'react-router-dom'
+import type { FormValues } from './schema'
+import formSchema from './schema'
+
+import { Button } from '@/components/ui/button'
+import { FieldGroup } from '@/components/ui/field'
+import { FormField } from '@/components/ui/form-field'
+import { FormFieldEol } from '@/components/ui/form-field-eol'
+import { useGetServidorPorRf } from '@/hooks/useGetServidorPorRf'
+import { useGetTiposPerfil } from '@/hooks/useGetTiposPerfil'
+import { usePostServidor } from '@/hooks/usePostServidor'
+import { useToast } from '@/hooks/useToast'
+import { extrairDigitos } from '@/utils/mascarasEntrada'
+
+const ROTA_SERVIDORES = '/servidores'
+const TOAST_ERRO_CADASTRO_ID = 'erro-cadastro-servidor'
+const TOAST_CONSULTA_ID = 'consulta-servidor'
+const TOAST_SUCESSO_ID = 'servidor-cadastrado'
+
+const VALORES_INICIAIS: FormValues = {
+  rf: '',
+  nomeCompleto: '',
+  unidadeLotacao: '',
+  cargo: '',
+  email: '',
+  cpf: '',
+  tipoPerfil: '',
+}
+
+type ErroApi = AxiosError<{ detalhe?: string }>
+
+function detalheDoErro(erro: unknown): string {
+  if (typeof erro !== 'object' || erro === null || !('response' in erro)) {
+    return ''
+  }
+
+  return (erro as ErroApi).response?.data.detalhe ?? ''
+}
+
+function mascararCpfLeitura(cpf: string): string {
+  const digitos = extrairDigitos(cpf)
+  if (digitos.length < 5) return cpf
+
+  return `${digitos.slice(0, 3)}.***.***-${digitos.slice(-2)}`
+}
+
+function rotuloObrigatorio(texto: string): ReactNode {
+  return (
+    <>
+      <span className="text-destructive">*</span> {texto}
+    </>
+  )
+}
+
+export function ServidorForm() {
+  const navigate = useNavigate()
+  const { dismissToast, showToast } = useToast()
+  const cadastrarNovo = useRef(false)
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: VALORES_INICIAIS,
+  })
+
+  const consulta = useGetServidorPorRf()
+  const cadastroMutation = usePostServidor()
+  const perfisQuery = useGetTiposPerfil()
+  const rfSincronizado = useRef<string | null>(null)
+  const cpf = useWatch({ control: form.control, name: 'cpf' })
+  const valoresFormulario = useWatch({ control: form.control })
+  const salvando = cadastroMutation.isPending
+
+  useEffect(() => {
+    dismissToast(TOAST_ERRO_CADASTRO_ID)
+    if (cadastroMutation.isError) {
+      cadastroMutation.reset()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- roda a cada alteração de qualquer campo, para limpar o erro de mutation anterior
+  }, [valoresFormulario])
+
+  useEffect(() => {
+    if (!cadastroMutation.error) return
+
+    showToast({
+      id: TOAST_ERRO_CADASTRO_ID,
+      variant: 'destructive',
+      title: 'Erro ao salvar Servidor',
+      description: detalheDoErro(cadastroMutation.error),
+    })
+  }, [cadastroMutation.error, showToast])
+
+  function voltarParaListagem() {
+    void navigate(ROTA_SERVIDORES)
+  }
+
+  function limparDadosConsultados() {
+    form.reset({
+      ...VALORES_INICIAIS,
+      rf: form.getValues('rf'),
+      tipoPerfil: form.getValues('tipoPerfil'),
+    })
+    rfSincronizado.current = null
+  }
+
+  function limparFormulario() {
+    form.reset(VALORES_INICIAIS)
+    rfSincronizado.current = null
+    consulta.reset()
+  }
+
+  function consultarServidor() {
+    const rf = form.getValues('rf').trim()
+
+    void form.trigger('rf').then((valido) => {
+      if (!valido) return
+
+      dismissToast(TOAST_CONSULTA_ID)
+      consulta.mutate(rf, {
+        onSuccess: (servidor) => {
+          form.reset({
+            ...form.getValues(),
+            rf: servidor.rf,
+            nomeCompleto: servidor.nome_completo,
+            unidadeLotacao: servidor.unidade_lotacao,
+            cargo: servidor.cargo ? servidor.cargo.descricao_cargo : '',
+            email: servidor.email,
+            cpf: servidor.cpf,
+          })
+          rfSincronizado.current = servidor.rf
+        },
+        onError: (erro) => {
+          limparDadosConsultados()
+          showToast({
+            id: TOAST_CONSULTA_ID,
+            variant: 'destructive',
+            description: detalheDoErro(erro),
+          })
+        },
+      })
+    })
+  }
+
+  function handleRfChange(valor: string) {
+    const rfAlteradoAposConsulta =
+      rfSincronizado.current !== null && valor.trim() !== rfSincronizado.current
+
+    if (rfAlteradoAposConsulta) {
+      limparDadosConsultados()
+    } else if (consulta.isError) {
+      consulta.reset()
+    } else {
+      return
+    }
+
+    dismissToast(TOAST_CONSULTA_ID)
+  }
+
+  function onSubmit(data: FormValues) {
+    const manterNaTela = cadastrarNovo.current
+
+    cadastroMutation.mutate(
+      { rf: data.rf, tipoPerfil: data.tipoPerfil },
+      {
+        onSuccess: () => {
+          showToast({
+            id: TOAST_SUCESSO_ID,
+            variant: 'success',
+            description: 'Servidor cadastrado com sucesso!',
+          })
+
+          if (manterNaTela) {
+            limparFormulario()
+            return
+          }
+
+          voltarParaListagem()
+        },
+      },
+    )
+  }
+
+  function handleFormSubmit(event: SubmitEvent<HTMLFormElement>) {
+    cadastrarNovo.current = false
+    void form.handleSubmit(onSubmit)(event)
+  }
+
+  function salvarECadastrarNovo() {
+    cadastrarNovo.current = true
+    void form.handleSubmit(onSubmit)()
+  }
+
+  const opcoesPerfil = (perfisQuery.data ?? []).map((perfil) => ({
+    value: perfil.codigo,
+    label: perfil.nome,
+  }))
+
+  return (
+    <form
+      noValidate
+      aria-label="Formulário de cadastro de servidor"
+      onSubmit={handleFormSubmit}
+      className="rounded-sm bg-background p-8 shadow-card max-md:p-4"
+    >
+      <FieldGroup>
+        <div className="grid gap-x-4 gap-y-5.5 lg:grid-cols-2">
+          <FormFieldEol
+            control={form.control}
+            name="rf"
+            label={rotuloObrigatorio('Buscar por Registro Funcional (RF)')}
+            placeholder="Digite o Registro Funcional"
+            onSearch={consultarServidor}
+            onChange={handleRfChange}
+            isLoading={consulta.isPending}
+            maxLength={7}
+            rotuloBusca="Registro Funcional (RF)"
+          />
+          <FormField
+            control={form.control}
+            name="unidadeLotacao"
+            label={rotuloObrigatorio('Unidade lotação/exercício')}
+            readOnly
+          />
+          <FormField
+            control={form.control}
+            name="nomeCompleto"
+            label={rotuloObrigatorio('Nome do(a) servidor(a)')}
+            readOnly
+          />
+          <FormField
+            control={form.control}
+            name="cargo"
+            label={rotuloObrigatorio('Cargo')}
+            readOnly
+          />
+          <FormField
+            control={form.control}
+            name="email"
+            label={rotuloObrigatorio('E-mail')}
+            readOnly
+          />
+          <FormField
+            control={form.control}
+            name="cpf"
+            label={rotuloObrigatorio('CPF')}
+            readOnly
+            valorExibicao={cpf ? mascararCpfLeitura(cpf) : undefined}
+          />
+        </div>
+
+        <div className="grid gap-x-4 gap-y-5.5 lg:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="tipoPerfil"
+            label={rotuloObrigatorio('Tipo de perfil')}
+            type="select"
+            options={opcoesPerfil}
+            placeholder="Selecione o tipo de perfil"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 max-md:flex-col-reverse max-md:[&>button]:w-full">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
+            onClick={voltarParaListagem}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
+            onClick={salvarECadastrarNovo}
+            disabled={salvando}
+          >
+            Salvar e Cadastrar Novo
+          </Button>
+          <Button
+            type="submit"
+            className="h-9.5 rounded-sm bg-brand-dark px-4 font-bold text-background hover:bg-brand-dark-hover disabled:bg-button-primary-disabled-bg disabled:opacity-100"
+            disabled={salvando}
+          >
+            {salvando ? 'Salvando...' : 'Salvar'}
+          </Button>
+        </div>
+      </FieldGroup>
+    </form>
+  )
+}
