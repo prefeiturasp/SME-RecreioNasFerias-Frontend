@@ -71,6 +71,15 @@ function renderMenuLateral(initialPath = '/inicio') {
               </>
             }
           />
+          <Route
+            path="/servidores"
+            element={
+              <>
+                <MenuLateral />
+                <div>Página Servidores</div>
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </ProvedorEstadoMenuLateral>,
@@ -106,6 +115,7 @@ describe('MenuLateral', () => {
         PERMISSOES.visualizarEdicoes,
         PERMISSOES.visualizarDefinicoesPolos,
         PERMISSOES.visualizarPolos,
+        PERMISSOES.visualizarUsuarios,
         PERMISSOES.visualizarInscricoesParticipantes,
       ],
     })
@@ -148,6 +158,9 @@ describe('MenuLateral', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /cadastro de polos parceiros/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /cadastro de servidores/i }),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: /cronogramas/i }),
@@ -215,6 +228,9 @@ describe('MenuLateral', () => {
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: /cadastro de polos parceiros/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /cadastro de servidores/i }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /^inscrições$/i }),
@@ -302,6 +318,18 @@ describe('MenuLateral', () => {
     )
 
     expect(screen.getByText(/página polos parceiros/i)).toBeInTheDocument()
+  })
+
+  it('navega para /servidores ao clicar em Cadastro de Servidores', async () => {
+    const usuario = userEvent.setup()
+    renderMenuLateral()
+    await abrirMenuCompleto(usuario)
+
+    await usuario.click(
+      screen.getByRole('link', { name: /cadastro de servidores/i }),
+    )
+
+    expect(screen.getByText(/página servidores/i)).toBeInTheDocument()
   })
 
   it('expande Cadastros automaticamente em rotas de cadastro', async () => {
@@ -526,6 +554,6 @@ describe('MenuLateral', () => {
 
     const navegacao = screen.getByRole('navigation')
     expect(within(navegacao).getAllByRole('list')).toHaveLength(3)
-    expect(within(navegacao).getAllByRole('listitem')).toHaveLength(6)
+    expect(within(navegacao).getAllByRole('listitem')).toHaveLength(7)
   })
 })

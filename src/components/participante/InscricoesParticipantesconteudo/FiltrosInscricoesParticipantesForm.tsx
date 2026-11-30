@@ -50,7 +50,7 @@ export function FiltrosInscricoesParticipantesForm() {
 
   return (
     <CollapsibleFilter icon={<IconeFiltro />} title="Filtrar Inscrições">
-      <div aria-label="Filtrar polos" className="flex flex-col gap-5">
+      <div aria-label="Filtrar inscrições" className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <CampoFiltroSelect
             id="filtro-tipo-estudante"
@@ -114,19 +114,40 @@ export function FiltrosInscricoesParticipantesForm() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor="filtro-cpf" className="font-bold">
-              Filtrar por CPF
+              Filtrar por CPF do Responsável
             </Label>
             <Input
               id="filtro-cpf"
               type="search"
               inputMode="numeric"
               maxLength={14}
-              placeholder="Digite o CPF"
+              placeholder="Digite o CPF do Responsável"
               className="h-10! rounded-sm border-input-border-muted"
               value={aplicarMascaraCpf(filtros.cpf)}
               onChange={(evento) =>
                 atualizarCampo(
                   'cpf',
+                  extrairDigitos(evento.target.value).slice(0, 11),
+                )
+              }
+            />
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor="filtro-cpf-participante" className="font-bold">
+              Filtrar por CPF do Participante
+            </Label>
+            <Input
+              id="filtro-cpf-participante"
+              type="search"
+              inputMode="numeric"
+              maxLength={14}
+              placeholder="Digite o CPF do Participante"
+              className="h-10! rounded-sm border-input-border-muted"
+              value={aplicarMascaraCpf(filtros.cpf_participante)}
+              onChange={(evento) =>
+                atualizarCampo(
+                  'cpf_participante',
                   extrairDigitos(evento.target.value).slice(0, 11),
                 )
               }
@@ -148,7 +169,9 @@ export function FiltrosInscricoesParticipantesForm() {
               }
             />
           </div>
+        </div>
 
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <CampoFiltroSelect
             id="filtro-grupo"
             rotulo="Filtrar por Agrupamento"
@@ -162,9 +185,7 @@ export function FiltrosInscricoesParticipantesForm() {
               </SelectItem>
             ))}
           </CampoFiltroSelect>
-        </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <CampoFiltroSelect
             id="filtro-gestao"
             rotulo="Filtrar por Status"

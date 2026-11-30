@@ -68,17 +68,18 @@ describe('useGetInscricoes', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
     act(() => {
-      useInscricoesParticipantesStore.getState().setPaginaAtual(2)
-      useInscricoesParticipantesStore
-        .getState()
-        .alterarFiltro('nome_participante', 'Carlos')
-      useInscricoesParticipantesStore.getState().aplicarFiltros()
+      const store = useInscricoesParticipantesStore.getState()
+      store.setPaginaAtual(2)
+      store.alterarFiltro('cpf', '98765432100')
+      store.alterarFiltro('cpf_participante', '12345678901')
+      store.aplicarFiltros()
     })
 
     await waitFor(() => {
-      expect(listarInscricoes).toHaveBeenCalledWith(
+      expect(listarInscricoes).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          nome_participante: 'Carlos',
+          cpf: '98765432100',
+          cpf_participante: '12345678901',
           page: 2,
           page_size: 10,
         }),
