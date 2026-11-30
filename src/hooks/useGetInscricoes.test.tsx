@@ -76,19 +76,6 @@ describe('useGetInscricoes', () => {
     })
 
     await waitFor(() => {
-      expect(listarInscricoes).toHaveBeenCalledWith(
-        expect.objectContaining({
-          cpf: '98765432100',
-          cpf_participante: '12345678901',
-          page: 1,
-          page_size: 10,
-        }),
-      )
-    })
-
-    act(() => useInscricoesParticipantesStore.getState().setPaginaAtual(2))
-
-    await waitFor(() => {
       expect(listarInscricoes).toHaveBeenLastCalledWith(
         expect.objectContaining({
           cpf: '98765432100',

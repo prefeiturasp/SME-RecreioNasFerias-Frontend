@@ -137,22 +137,13 @@ export type EdicaoResumoInscricao = {
   nome: string
 }
 
-export type InscricaoApi = Pick<
-  Inscricao,
-  | 'uuid'
-  | 'polo'
-  | 'tipo_estudante'
-  | 'tipo_estudante_label'
-  | 'grupo'
-  | 'grupo_label'
-  | 'codigo_eol'
-  | 'nome_participante'
-  | 'status'
-  | 'status_label'
-> & {
+export type InscricaoApi = Omit<Inscricao, 'edicao'> & {
   edicao: EdicaoResumoInscricao | null
-  polo_nome: string | null
-  cpf_participante_mascarado: string | null
+  grupo_label: string
+  status_label: string
+  polo_nome: string
+  tipo_estudante_label: string
+  cpf_participante_anonimizado: string | null
 }
 
 export type InscricoesParticipantesPaginada = {
