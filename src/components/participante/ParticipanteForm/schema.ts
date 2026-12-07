@@ -1,10 +1,15 @@
 import { z } from 'zod'
 
-import { extrairDigitos, validarCpf } from '@/utils/mascarasEntrada'
+import {
+  cpfsSaoIguais,
+  extrairDigitos,
+  validarCpf,
+} from '@/utils/mascarasEntrada'
 import { calcularIdadeDetalhada } from '@/utils/calcularIdadeDetalhada'
 import {
   IDADE_MINIMA_INVALIDA,
   MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
+  MENSAGEM_CPFS_IGUAIS,
   MENSAGEM_IDADE_FORA_DA_FAIXA,
   MENSAGEM_INSCRICAO_EOL_EXISTENTE,
   TIPO_ESTUDANTE_EXTERNO,
@@ -115,6 +120,10 @@ function validarEstudanteExterno(
 
   for (const campo of camposObrigatoriosEstudanteExterno) {
     if (!dados[campo]) adicionarCampoObrigatorio(campo)
+  }
+
+  if (cpfsSaoIguais(dados.cpf, dados.cpf_participante)) {
+    adicionarCampoObrigatorio('cpf', MENSAGEM_CPFS_IGUAIS)
   }
 }
 
