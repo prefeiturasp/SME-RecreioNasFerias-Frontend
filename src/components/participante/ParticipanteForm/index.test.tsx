@@ -18,6 +18,7 @@ import type {
 } from '@/services/inscricao/types'
 import {
   MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
+  MENSAGEM_CPFS_IGUAIS,
   MENSAGEM_INSCRICAO_EOL_EXISTENTE,
   TIPO_ESTUDANTE_EXTERNO,
   TIPO_ESTUDANTE_REDE,
@@ -615,6 +616,34 @@ describe('ParticipanteForm', () => {
     expect(
       screen.getByRole('textbox', { name: /cpf do\(a\) participante/i }),
     ).toHaveAttribute('aria-invalid', 'true')
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+  })
+
+  it('avisa ao digitar o mesmo CPF e bloqueia a conclusão fora da rede', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherEstudanteExterno(usuario)
+    await usuario.type(
+      screen.getByRole('textbox', { name: /cpf do\(a\) participante/i }),
+      '12345678909',
+    )
+    await usuario.type(
+      screen.getByRole('textbox', { name: /cpf do\(a\) responsável/i }),
+      '12345678909',
+    )
+
+    expect(showToastMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: MENSAGEM_CPFS_IGUAIS,
+        variant: 'destructive',
+      }),
+    )
+
+    await usuario.click(
+      screen.getByRole('button', { name: /^finalizar inscrição$/i }),
+    )
+    expect(await screen.findByText(MENSAGEM_CPFS_IGUAIS)).toBeInTheDocument()
     expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
   })
 

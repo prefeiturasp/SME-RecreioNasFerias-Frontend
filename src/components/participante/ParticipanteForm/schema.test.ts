@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import formSchema, { formSchemaRascunho } from './schema'
-import { MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE } from './constantes'
+import {
+  MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
+  MENSAGEM_CPFS_IGUAIS,
+} from './constantes'
 
 const vazio = {
   grupo: '',
@@ -52,7 +55,7 @@ const vazio = {
 const externoProntoParaFinalizar = {
   grupo: 'QUATRO_A_14_ANOS',
   tipoEstudante: 'ESTUDANTE_EXTERNO',
-  cpf_participante: '12345678909',
+  cpf_participante: '52998224725',
   nomeCompleto: 'Ana Souza',
   dataNascimento: '2018-01-01',
   cpf: '12345678909',
@@ -125,7 +128,7 @@ describe('ParticipanteForm schema', () => {
       ...vazio,
       grupo: 'QUATRO_A_14_ANOS',
       tipoEstudante: 'ESTUDANTE_EXTERNO',
-      cpf_participante: '12345678909',
+      cpf_participante: '52998224725',
       nomeCompleto: 'Ana Souza',
       dataNascimento: '2018-01-01',
       cpf: '12345678909',
@@ -150,6 +153,28 @@ describe('ParticipanteForm schema', () => {
 
     expect(resultado.success).toBe(true)
   })
+
+  it.each([
+    ['ESTUDANTE_DA_REDE', false],
+    ['ESTUDANTE_EXTERNO', true],
+  ])(
+    'aplica a trava de CPFs iguais para %s: %s',
+    (tipoEstudante, deveBloquear) => {
+      const resultado = formSchema.safeParse({
+        ...vazio,
+        tipoEstudante,
+        cpf: '12345678909',
+        cpf_participante: '12345678909',
+      })
+
+      const erros = resultado.error?.issues ?? []
+      const temErroCpf = erros.some(
+        ({ path, message }) =>
+          path[0] === 'cpf' && message === MENSAGEM_CPFS_IGUAIS,
+      )
+      expect(temErroCpf).toBe(deveBloquear)
+    },
+  )
 
   it('rejeita CPF de estudante externo com inscrição na edição vigente', () => {
     const resultado = formSchema.safeParse({
