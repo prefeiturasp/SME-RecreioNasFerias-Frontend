@@ -118,15 +118,7 @@ function CamposNascimentoECpf({
   }
 
   if (tipoEstudante === TIPO_ESTUDANTE_EXTERNO) {
-    return (
-      <>
-        <div className="lg:col-start-1">
-          <DataNascimentoEstudanteExterno control={control} />
-        </div>
-        <br />
-        <CPFResponsavelEstudanteExterno control={control} />
-      </>
-    )
+    return <DataNascimentoEstudanteExterno control={control} />
   }
 
   return null
@@ -169,9 +161,16 @@ export function InformacoesBasicas({
     [grupo, grupos],
   )
   const dataNascimento = useWatch({ control, name: 'dataNascimento' })
+  const estudanteRede = useMemo(
+    () => tipoEstudante === TIPO_ESTUDANTE_REDE,
+    [tipoEstudante],
+  )
 
   return (
     <div className="grid gap-x-4 gap-y-5.5 lg:grid-cols-2">
+      <h3 className="text-base font-semibold lg:col-span-2">
+        Identificação do participante
+      </h3>
       {identificacaoBloqueada ? (
         <FormField
           control={control}
@@ -210,7 +209,7 @@ export function InformacoesBasicas({
       ) : null}
       {camposLiberados ? (
         <>
-          {tipoEstudante === TIPO_ESTUDANTE_REDE ? (
+          {estudanteRede ? (
             <InformacoesBasicasEstudanteRede
               control={control}
               eolDesabilitado={eolDesabilitado}
@@ -240,33 +239,44 @@ export function InformacoesBasicas({
               </>
             }
             placeholder="Nome completo do(a) participante"
-            readOnly={tipoEstudante === TIPO_ESTUDANTE_REDE}
+            readOnly={estudanteRede}
           />
           <CamposNascimentoECpf
             control={control}
             tipoEstudante={tipoEstudante}
             dataNascimento={dataNascimento}
           />
+          <h3 className="mt-2 text-base font-semibold lg:col-span-2">
+            Dados do(a) responsável legal
+          </h3>
           <FormField
             control={control}
             name="nomeResponsavel"
             label={
               <>
                 <span className="text-destructive">*</span> Nome completo do(a)
-                responsável
+                responsável legal
               </>
             }
-            placeholder="Nome Completo do(a) responsável"
-            readOnly={tipoEstudante === TIPO_ESTUDANTE_REDE}
+            placeholder="Digite o nome completo do(a) responsável legal"
+            readOnly={estudanteRede}
           />
           <FormField
             control={control}
             name="nomeSocialResponsavel"
-            label="Nome social do(a) responsável"
-            placeholder="Nome Social do(a) Responsável"
-            readOnly={tipoEstudante === TIPO_ESTUDANTE_REDE}
+            label="Nome social do(a) responsável legal"
+            placeholder="Digite o nome social do(a) responsável legal"
+            readOnly={estudanteRede}
           />
-          {tipoEstudante === TIPO_ESTUDANTE_EXTERNO ? <br /> : null}
+          {tipoEstudante === TIPO_ESTUDANTE_EXTERNO ? (
+            <CPFResponsavelEstudanteExterno control={control} />
+          ) : null}
+          <h3 className="mt-2 text-base font-semibold lg:col-span-2">
+            Dados do(a) responsável pela inscrição
+          </h3>
+          <h3 className="mt-2 text-base font-semibold lg:col-span-2">
+            Dados do participante
+          </h3>
           <FormField
             control={control}
             name="cep"
