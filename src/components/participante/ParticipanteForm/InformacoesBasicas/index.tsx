@@ -180,7 +180,7 @@ export function InformacoesBasicas({
 
   return (
     <div className="grid gap-x-4 gap-y-5.5 lg:grid-cols-2">
-      <h3 className="text-base font-semibold lg:col-span-2">
+      <h3 className="border-b border-gray-300 pb-2 text-base font-semibold lg:col-span-2">
         Identificação do participante
       </h3>
       {identificacaoBloqueada ? (
@@ -258,7 +258,7 @@ export function InformacoesBasicas({
             tipoEstudante={tipoEstudante}
             dataNascimento={dataNascimento}
           />
-          <h3 className="mt-2 text-base font-semibold lg:col-span-2">
+          <h3 className="mt-2 border-b border-gray-300 pb-2 text-base font-semibold lg:col-span-2">
             Dados do(a) responsável legal
           </h3>
           <FormField
@@ -284,7 +284,7 @@ export function InformacoesBasicas({
             <CPFResponsavelEstudanteExterno control={control} />
           ) : null}
           <div className="mt-2 flex flex-col gap-2 lg:col-span-2">
-            <h3 className="text-base font-semibold">
+            <h3 className="border-b border-gray-300 pb-2 text-base font-semibold">
               Dados do(a) responsável pela inscrição
             </h3>
             <Card className="flex h-12 flex-row items-center rounded-sm border border-[#8EC5FF] bg-[#DBEAFE] px-4 py-2 text-sm text-[#333333] shadow-none ring-0">
@@ -361,7 +361,7 @@ export function InformacoesBasicas({
               />
             </>
           ) : null}
-          <h3 className="mt-2 text-base font-semibold lg:col-span-2">
+          <h3 className="mt-2 border-b border-gray-300 pb-2 text-base font-semibold lg:col-span-2">
             Dados do participante
           </h3>
           <FormField

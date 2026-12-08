@@ -2776,7 +2776,7 @@ describe('ParticipanteForm', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Identificação do participante' }),
-    ).toBeInTheDocument()
+    ).toHaveClass('border-b')
     expect(
       screen.queryByRole('heading', { name: 'Dados do(a) responsável legal' }),
     ).not.toBeInTheDocument()
@@ -2785,15 +2785,15 @@ describe('ParticipanteForm', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Dados do(a) responsável legal' }),
-    ).toBeInTheDocument()
+    ).toHaveClass('border-b')
     expect(
       screen.getByRole('heading', {
         name: 'Dados do(a) responsável pela inscrição',
       }),
-    ).toBeInTheDocument()
+    ).toHaveClass('border-b')
     expect(
       screen.getByRole('heading', { name: 'Dados do participante' }),
-    ).toBeInTheDocument()
+    ).toHaveClass('border-b')
     expect(
       screen.getByText(/selecione "não" abaixo para habilitar os campos/i),
     ).toBeInTheDocument()
