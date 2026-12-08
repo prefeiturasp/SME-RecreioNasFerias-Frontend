@@ -283,16 +283,18 @@ export function InformacoesBasicas({
           {tipoEstudante === TIPO_ESTUDANTE_EXTERNO ? (
             <CPFResponsavelEstudanteExterno control={control} />
           ) : null}
-          <h3 className="mt-2 text-base font-semibold lg:col-span-2">
-            Dados do(a) responsável pela inscrição
-          </h3>
-          <Card className="rounded-md bg-blue-100 py-3 text-blue-800 shadow-none ring-0 lg:col-span-2">
-            <CardContent>
-              Caso o responsável pela inscrição não seja a mãe, o pai ou o
-              responsável legal, selecione &quot;Não&quot; abaixo para habilitar
-              os campos com os dados dessa pessoa.
-            </CardContent>
-          </Card>
+          <div className="mt-2 flex flex-col gap-2 lg:col-span-2">
+            <h3 className="text-base font-semibold">
+              Dados do(a) responsável pela inscrição
+            </h3>
+            <Card className="flex h-12 flex-row items-center rounded-sm border border-[#8EC5FF] bg-[#DBEAFE] px-4 py-2 text-sm text-[#333333] shadow-none ring-0">
+              <CardContent className="p-0">
+                Caso o responsável pela inscrição não seja a mãe, o pai ou o
+                responsável legal, selecione &quot;Não&quot; abaixo para
+                habilitar os campos com os dados dessa pessoa.
+              </CardContent>
+            </Card>
+          </div>
           <FormField
             control={control}
             name="responsavelLegalRealizaInscricao"
