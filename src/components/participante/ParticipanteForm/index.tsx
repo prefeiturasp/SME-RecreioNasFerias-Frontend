@@ -830,7 +830,6 @@ export function ParticipanteForm({
               >
                 <DeclaracaoConsentimentoLGPD
                   control={form.control}
-                  setValue={form.setValue}
                 />
               </SecaoFormulario>
             )}

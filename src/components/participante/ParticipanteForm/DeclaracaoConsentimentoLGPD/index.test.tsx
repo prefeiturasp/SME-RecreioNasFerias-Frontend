@@ -13,7 +13,6 @@ function renderDeclaracao(aceitouTermoLgpd: boolean) {
     return (
       <DeclaracaoConsentimentoLGPD
         control={form.control}
-        setValue={form.setValue}
       />
     )
   }
