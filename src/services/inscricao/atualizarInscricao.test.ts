@@ -92,7 +92,10 @@ describe('atualizarInscricao', () => {
         tipo_escola: '',
       }),
     )
-    expect(apiPutMock.mock.calls[0][1]).not.toHaveProperty('aceitou_termo_lgpd')
+    expect(apiPutMock.mock.calls[0][1]).toHaveProperty(
+      'aceitou_termo_lgpd',
+      true,
+    )
   })
 
   it('envia nulo quando polo, nascimento e respostas de grupo estão vazios', async () => {

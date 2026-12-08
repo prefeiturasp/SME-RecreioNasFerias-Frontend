@@ -231,6 +231,7 @@ const inscricaoDetalheExemplo: InscricaoDetalhe = {
   responsavel_legal_realiza_inscricao: true,
   responsavel_pela_inscricao_nome: '',
   responsavel_pela_inscricao_cpf: '',
+  aceitou_termo_lgpd: true,
 }
 
 function renderFormulario() {
@@ -310,6 +311,23 @@ function painelSaude() {
     throw new Error('Seção de informações de saúde não encontrada')
   }
   return within(colapsavel)
+}
+
+async function enviarCadastroComDeclaracao(
+  usuario: ReturnType<typeof userEvent.setup>,
+  acao: 'rascunho' | 'finalizar',
+) {
+  const nomeAcao =
+    acao === 'rascunho' ? /salvar rascunho/i : /^finalizar inscrição$/i
+  await usuario.click(screen.getByRole('button', { name: nomeAcao }))
+
+  const dialogo = await screen.findByRole('dialog')
+  await usuario.click(
+    within(dialogo).getByRole('checkbox', {
+      name: /li e estou ciente da declaração acima/i,
+    }),
+  )
+  await usuario.click(within(dialogo).getByRole('button', { name: nomeAcao }))
 }
 
 async function responderPerguntasSaudeComoNao(
@@ -502,6 +520,50 @@ describe('ParticipanteForm', () => {
         screen.getByRole('button', { name: /informações de saúde/i }),
       ).toHaveAttribute('aria-expanded', 'true')
     })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('exibe no modal a ação escolhida e só envia após a ciência', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+    const dialogo = await screen.findByRole('dialog')
+    const botaoAcao = within(dialogo).getByRole('button', {
+      name: /salvar rascunho/i,
+    })
+    const checkbox = within(dialogo).getByRole('checkbox', {
+      name: /li e estou ciente da declaração acima/i,
+    })
+    expect(botaoAcao).toBeEnabled()
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+
+    await usuario.click(botaoAcao)
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      'Este campo é obrigatório.',
+    )
+    expect(checkbox).toHaveAttribute('aria-invalid', 'true')
+
+    await usuario.click(checkbox)
+    expect(within(dialogo).queryByRole('alert')).not.toBeInTheDocument()
+    expect(checkbox).toHaveAttribute('aria-invalid', 'false')
+
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: /cancelar/i }),
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: /^finalizar inscrição$/i }),
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(
+        screen.getAllByText('Este campo é obrigatório.').length,
+      ).toBeGreaterThan(0)
+    })
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
   })
 
   it('avisa e impede finalizar com idade igual ou superior a 15 anos', async () => {
@@ -557,9 +619,7 @@ describe('ParticipanteForm', () => {
       screen.getByRole('textbox', { name: /cpf do\(a\) responsável/i }),
       '10987654321',
     )
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -688,9 +748,7 @@ describe('ParticipanteForm', () => {
       '10987654321',
     )
     await escolherGrupo(usuario, 'Berçário I')
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -1350,6 +1408,7 @@ describe('ParticipanteForm', () => {
     await usuario.click(
       screen.getByRole('button', { name: /^finalizar inscrição$/i }),
     )
+    await enviarCadastroComDeclaracao(usuario, 'finalizar')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -1840,12 +1899,11 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await liberarInformacoesSaude(usuario)
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
         expect.objectContaining({
+          aceitouTermoLgpd: true,
           grupo: 'BERCARIO_I',
           polo: '',
           tipoEstudante: TIPO_ESTUDANTE_REDE,
@@ -1935,6 +1993,7 @@ describe('ParticipanteForm', () => {
     await usuario.click(
       screen.getByRole('button', { name: /^finalizar inscrição$/i }),
     )
+    await enviarCadastroComDeclaracao(usuario, 'finalizar')
     await waitFor(() => {
       expect(showToastMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1980,9 +2039,7 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await responderPerguntasSaudeComoNao(usuario)
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(showToastMock).toHaveBeenCalledWith({
@@ -1999,9 +2056,7 @@ describe('ParticipanteForm', () => {
       status_label: 'Rascunho',
     })
     showToastMock.mockClear()
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledTimes(2)
@@ -2058,6 +2113,7 @@ describe('ParticipanteForm', () => {
     await usuario.click(
       screen.getByRole('button', { name: /finalizar inscrição/i }),
     )
+    await enviarCadastroComDeclaracao(usuario, 'finalizar')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -2123,9 +2179,7 @@ describe('ParticipanteForm', () => {
       'Convênio A',
     )
 
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -2304,9 +2358,7 @@ describe('ParticipanteForm', () => {
     expect(particular).toBeChecked()
     expect(estadual).not.toBeChecked()
 
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -2449,9 +2501,7 @@ describe('ParticipanteForm', () => {
     await usuario.type(unidade, 'Escola Estadual Modelo')
     await usuario.type(turma, '7A')
     await usuario.type(ano, '7')
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -2471,9 +2521,7 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await escolherEstudanteExterno(usuario)
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(

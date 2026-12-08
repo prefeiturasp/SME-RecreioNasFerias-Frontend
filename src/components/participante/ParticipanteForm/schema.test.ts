@@ -54,6 +54,7 @@ const vazio = {
   responsavelLegalRealizaInscricao: '',
   responsavelPelaInscricaoNome: '',
   responsavelPelaInscricaoCpf: '',
+  aceitouTermoLgpd: true,
 }
 
 const externoProntoParaFinalizar = {
@@ -80,11 +81,30 @@ const externoProntoParaFinalizar = {
   responsavelRetirada: 'Maria Souza',
   autorizaUsoPiscina: 'sim',
   responsavelLegalRealizaInscricao: 'sim',
+  aceitouTermoLgpd: true,
 }
 
 describe('ParticipanteForm schema', () => {
   it('aceita o formulário vazio apenas como rascunho', () => {
     expect(formSchemaRascunho.safeParse(vazio).success).toBe(true)
+  })
+
+  it('exige o consentimento LGPD também para salvar um rascunho', () => {
+    const resultado = formSchemaRascunho.safeParse({
+      ...vazio,
+      aceitouTermoLgpd: false,
+    })
+
+    expect(resultado.success).toBe(false)
+    if (resultado.success) return
+    expect(resultado.error.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ['aceitouTermoLgpd'],
+          message: 'Este campo é obrigatório.',
+        }),
+      ]),
+    )
   })
 
   it.each([
@@ -649,12 +669,7 @@ describe('ParticipanteForm schema', () => {
     expect(resultado.error.issues[0]?.message).toBe('Informe um CPF válido.')
   })
 
-  it.each([
-    'BERCARIO_I',
-    'BERCARIO_II',
-    'MINI_GRUPO_I',
-    'MINI_GRUPO_II',
-  ])(
+  it.each(['BERCARIO_I', 'BERCARIO_II', 'MINI_GRUPO_I', 'MINI_GRUPO_II'])(
     'exige que o responsável legal faça a inscrição em %s, dentro e fora da rede',
     (grupo) => {
       for (const tipoEstudante of [
