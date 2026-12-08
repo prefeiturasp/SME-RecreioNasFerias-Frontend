@@ -195,6 +195,9 @@ export function ParticipanteForm({
       responsavelRetirada: '',
       autorizaUsoPiscina: '',
       tipoEscola: '',
+      responsavelLegalRealizaInscricao: '',
+      responsavelPelaInscricaoNome: '',
+      responsavelPelaInscricaoCpf: '',
     },
   })
   const [grupo, tipoEstudante, dreCodigoEol] = useWatch({
@@ -242,6 +245,15 @@ export function ParticipanteForm({
   }
 
   function aoMudarTipoEstudante(valor: string) {
+    const [
+      responsavelLegalRealizaInscricao,
+      responsavelPelaInscricaoNome,
+      responsavelPelaInscricaoCpf,
+    ] = form.getValues([
+      'responsavelLegalRealizaInscricao',
+      'responsavelPelaInscricaoNome',
+      'responsavelPelaInscricaoCpf',
+    ])
     form.reset({
       ...CAMPOS_DO_PARTICIPANTE_VAZIOS,
       grupo: form.getValues('grupo'),
@@ -251,6 +263,9 @@ export function ParticipanteForm({
       dreCodigoEol: '',
       polo: '',
       possuiInscricaoEolParticipante: false,
+      responsavelLegalRealizaInscricao,
+      responsavelPelaInscricaoNome,
+      responsavelPelaInscricaoCpf,
     })
     setOrigemConsulta(null)
     setCodigoEolConsulta(undefined)

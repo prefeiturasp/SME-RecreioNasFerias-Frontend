@@ -206,10 +206,10 @@ export const CPFResponsavelEstudanteExterno = ({
       name="cpf"
       label={
         <>
-          <span className="text-destructive">*</span> CPF do(a) responsável
+          <span className="text-destructive">*</span> CPF do(a) responsável legal
         </>
       }
-      placeholder="Digite o CPF do(a) responsável"
+      placeholder="Digite o CPF do(a) responsável legal"
       maxLength={11}
       maxLengthExibicao={14}
       formatarExibicao={aplicarMascaraCpf}

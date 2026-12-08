@@ -2,7 +2,9 @@ import { useMemo } from 'react'
 import type { Control, UseFormSetValue } from 'react-hook-form'
 import { useWatch } from 'react-hook-form'
 import type { FormValues } from '../schema'
+import { Card, CardContent } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
+import { FormFieldEol } from '@/components/ui/form-field-eol'
 import type { Dre } from '@/services/dre/types'
 import type { OpcaoChoice, PoloElegivel } from '@/services/inscricao/types'
 import { TIPO_ESTUDANTE_EXTERNO, TIPO_ESTUDANTE_REDE } from '../constantes'
@@ -13,6 +15,8 @@ import {
   DataNascimentoEstudanteExterno,
 } from './InformacoesBasicasEstudanteExterno'
 import { formatarDataBr } from '@/lib/formatarPeriodo'
+import { useToast } from '@/hooks/useToast'
+import { aplicarMascaraCpf, validarCpf } from '@/utils/mascarasEntrada'
 
 type InformacoesBasicasProps = {
   control: Control<FormValues>
@@ -118,15 +122,7 @@ function CamposNascimentoECpf({
   }
 
   if (tipoEstudante === TIPO_ESTUDANTE_EXTERNO) {
-    return (
-      <>
-        <div className="lg:col-start-1">
-          <DataNascimentoEstudanteExterno control={control} />
-        </div>
-        <br />
-        <CPFResponsavelEstudanteExterno control={control} />
-      </>
-    )
+    return <DataNascimentoEstudanteExterno control={control} />
   }
 
   return null
@@ -168,10 +164,25 @@ export function InformacoesBasicas({
     () => grupos.find((opcao) => opcao.value === grupo)?.label ?? '',
     [grupo, grupos],
   )
-  const dataNascimento = useWatch({ control, name: 'dataNascimento' })
+  const [dataNascimento, responsavelLegalRealizaInscricao] = useWatch({
+    control,
+    name: ['dataNascimento', 'responsavelLegalRealizaInscricao'],
+  })
+  const exibeResponsavelPelaInscricao = useMemo(
+    () => responsavelLegalRealizaInscricao === 'nao',
+    [responsavelLegalRealizaInscricao],
+  )
+  const { dismissToast, showToast } = useToast()
+  const estudanteRede = useMemo(
+    () => tipoEstudante === TIPO_ESTUDANTE_REDE,
+    [tipoEstudante],
+  )
 
   return (
     <div className="grid gap-x-4 gap-y-5.5 lg:grid-cols-2">
+      <h3 className="border-b border-gray-300 pb-2 text-base font-semibold lg:col-span-2">
+        Identificação do participante
+      </h3>
       {identificacaoBloqueada ? (
         <FormField
           control={control}
@@ -210,7 +221,7 @@ export function InformacoesBasicas({
       ) : null}
       {camposLiberados ? (
         <>
-          {tipoEstudante === TIPO_ESTUDANTE_REDE ? (
+          {estudanteRede ? (
             <InformacoesBasicasEstudanteRede
               control={control}
               eolDesabilitado={eolDesabilitado}
@@ -240,33 +251,119 @@ export function InformacoesBasicas({
               </>
             }
             placeholder="Nome completo do(a) participante"
-            readOnly={tipoEstudante === TIPO_ESTUDANTE_REDE}
+            readOnly={estudanteRede}
           />
           <CamposNascimentoECpf
             control={control}
             tipoEstudante={tipoEstudante}
             dataNascimento={dataNascimento}
           />
+          <h3 className="mt-2 border-b border-gray-300 pb-2 text-base font-semibold lg:col-span-2">
+            Dados do(a) responsável legal
+          </h3>
           <FormField
             control={control}
             name="nomeResponsavel"
             label={
               <>
                 <span className="text-destructive">*</span> Nome completo do(a)
-                responsável
+                responsável legal
               </>
             }
-            placeholder="Nome Completo do(a) responsável"
-            readOnly={tipoEstudante === TIPO_ESTUDANTE_REDE}
+            placeholder="Digite o nome completo do(a) responsável legal"
+            readOnly={estudanteRede}
           />
           <FormField
             control={control}
             name="nomeSocialResponsavel"
-            label="Nome social do(a) responsável"
-            placeholder="Nome Social do(a) Responsável"
-            readOnly={tipoEstudante === TIPO_ESTUDANTE_REDE}
+            label="Nome social do(a) responsável legal"
+            placeholder="Digite o nome social do(a) responsável legal"
+            readOnly={estudanteRede}
           />
-          {tipoEstudante === TIPO_ESTUDANTE_EXTERNO ? <br /> : null}
+          {tipoEstudante === TIPO_ESTUDANTE_EXTERNO ? (
+            <CPFResponsavelEstudanteExterno control={control} />
+          ) : null}
+          <div className="mt-2 flex flex-col gap-2 lg:col-span-2">
+            <h3 className="border-b border-gray-300 pb-2 text-base font-semibold">
+              Dados do(a) responsável pela inscrição
+            </h3>
+            <Card className="flex h-12 flex-row items-center rounded-sm border border-[#8EC5FF] bg-[#DBEAFE] px-4 py-2 text-sm text-[#333333] shadow-none ring-0">
+              <CardContent className="p-0">
+                Caso o responsável pela inscrição não seja a mãe, o pai ou o
+                responsável legal, selecione &quot;Não&quot; abaixo para
+                habilitar os campos com os dados dessa pessoa.
+              </CardContent>
+            </Card>
+          </div>
+          <FormField
+            control={control}
+            name="responsavelLegalRealizaInscricao"
+            label={
+              <>
+                <span className="text-destructive">*</span> Quem está realizando
+                a inscrição é o responsável legal?
+              </>
+            }
+            type="radio"
+            options={[
+              { value: 'sim', label: 'Sim' },
+              { value: 'nao', label: 'Não' },
+            ]}
+            onChange={(valor) => {
+              if (valor !== 'sim') return
+              setValue('responsavelPelaInscricaoNome', '', {
+                shouldValidate: false,
+              })
+              setValue('responsavelPelaInscricaoCpf', '', {
+                shouldValidate: false,
+              })
+            }}
+          />
+          {exibeResponsavelPelaInscricao ? (
+            <>
+              <FormField
+                control={control}
+                name="responsavelPelaInscricaoNome"
+                label={
+                  <>
+                    <span className="text-destructive">*</span> Nome do(a)
+                    responsável pela inscrição
+                  </>
+                }
+                placeholder="Digite o nome do responsável pela inscrição"
+              />
+              <FormFieldEol
+                control={control}
+                name="responsavelPelaInscricaoCpf"
+                label={
+                  <>
+                    <span className="text-destructive">*</span> CPF do(a)
+                    responsável pela inscrição
+                  </>
+                }
+                placeholder="Digite o CPF do responsável pela inscrição"
+                maxLength={11}
+                maxLengthExibicao={14}
+                formatarExibicao={aplicarMascaraCpf}
+                onChange={(valor) => {
+                  if (valor.length === 11 && !validarCpf(valor)) {
+                    showToast({
+                      id: 'cpf-responsavel-inscricao-invalido',
+                      variant: 'destructive',
+                      title: 'CPF inválido',
+                      description:
+                        'Verifique os dígitos verificadores do CPF informado.',
+                    })
+                  } else {
+                    dismissToast('cpf-responsavel-inscricao-invalido')
+                  }
+                }}
+              />
+            </>
+          ) : null}
+          <h3 className="mt-2 border-b border-gray-300 pb-2 text-base font-semibold lg:col-span-2">
+            Dados do participante
+          </h3>
           <FormField
             control={control}
             name="cep"

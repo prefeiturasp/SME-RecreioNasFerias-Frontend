@@ -9,6 +9,8 @@ export const MENSAGEM_CPFS_IGUAIS =
   'O CPF do responsável não pode ser igual ao CPF do estudante. Verifique os dados informados.'
 export const MENSAGEM_INSCRICAO_EOL_EXISTENTE =
   'Já existe uma inscrição para este participante na edição vigente.'
+export const MENSAGEM_RESPONSAVEL_LEGAL_OBRIGATORIO =
+  'Para este agrupamento, quem realiza a inscrição precisa ser o responsável legal.'
 
 const GRUPOS_ESTUDANTE_DA_REDE = [
   'BERCARIO_I',
@@ -17,6 +19,17 @@ const GRUPOS_ESTUDANTE_DA_REDE = [
   'MINI_GRUPO_II',
 ] as const
 
+const GRUPOS_RESPONSAVEL_LEGAL = [
+  'BERCARIO_I',
+  'BERCARIO_II',
+  'MINI_GRUPO_I',
+  'MINI_GRUPO_II',
+] as const
+
 export function grupoExigeEstudanteDaRede(grupo: string) {
   return (GRUPOS_ESTUDANTE_DA_REDE as readonly string[]).includes(grupo)
+}
+
+export function grupoExigeResponsavelLegal(grupo: string) {
+  return (GRUPOS_RESPONSAVEL_LEGAL as readonly string[]).includes(grupo)
 }
