@@ -27,6 +27,8 @@ const telefone = z
     return quantidade === 10 || quantidade === 11
   }, 'Informe um telefone válido.')
 
+export const aceitouTermoLgpdBase = z.boolean()
+
 export const formSchemaRascunho = z.object({
   grupo: z.string(),
   tipoEstudante: z.string(),
@@ -85,6 +87,10 @@ export const formSchemaRascunho = z.object({
   responsavelPelaInscricaoCpf: z
     .string()
     .regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
+  aceitouTermoLgpd: aceitouTermoLgpdBase.refine(
+    (aceitou) => aceitou,
+    'Este campo é obrigatório.',
+  ),
 })
 
 type DadosFormulario = z.infer<typeof formSchemaRascunho>

@@ -58,6 +58,7 @@ const dadosInscricaoExemplo: DadosCadastroInscricao = {
   responsavelLegalRealizaInscricao: '',
   responsavelPelaInscricaoNome: '',
   responsavelPelaInscricaoCpf: '',
+  aceitouTermoLgpd: true,
 }
 
 const respostaAtualizacaoExemplo = {
@@ -91,6 +92,7 @@ describe('atualizarInscricao', () => {
         tipo_escola: '',
       }),
     )
+    expect(apiPutMock.mock.calls[0][1]).not.toHaveProperty('aceitou_termo_lgpd')
   })
 
   it('envia nulo quando polo, nascimento e respostas de grupo estão vazios', async () => {

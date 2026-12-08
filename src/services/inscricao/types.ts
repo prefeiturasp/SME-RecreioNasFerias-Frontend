@@ -56,6 +56,7 @@ export type DadosCadastroInscricao = {
   responsavelLegalRealizaInscricao: '' | 'sim' | 'nao'
   responsavelPelaInscricaoNome: string
   responsavelPelaInscricaoCpf: string
+  aceitouTermoLgpd: boolean
 }
 
 export type Inscricao = {
@@ -110,6 +111,7 @@ export type Inscricao = {
   pode_ir_embora_sozinho: boolean | null
   responsavel_retirada: string
   autoriza_uso_piscina: boolean | null
+  aceitou_termo_lgpd: boolean
 }
 
 export type FiltrosIncricoesParticipantes = {
