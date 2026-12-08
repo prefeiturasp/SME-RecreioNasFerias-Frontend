@@ -5,6 +5,7 @@ import { useGetDuplicidadeCPFInscricaoExterna } from '@/hooks/useGetDuplicidadeC
 import {
   aplicarMascaraCpf,
   aplicarMascaraData,
+  cpfsSaoIguais,
   validarCpf,
 } from '@/utils/mascarasEntrada'
 import { calcularIdadeDetalhada } from '@/utils/calcularIdadeDetalhada'
@@ -19,6 +20,7 @@ import { formatarDataBr } from '@/lib/formatarPeriodo'
 import {
   IDADE_MINIMA_INVALIDA,
   MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
+  MENSAGEM_CPFS_IGUAIS,
   MENSAGEM_IDADE_FORA_DA_FAIXA,
 } from '../../constantes'
 import { useToast } from '@/hooks/useToast'
@@ -181,6 +183,22 @@ export const CPFResponsavelEstudanteExterno = ({
   control,
 }: Readonly<InformacoesBasicasEstudanteExternoProps>) => {
   const { dismissToast, showToast } = useToast()
+  const [cpf, cpfParticipante] = useWatch({
+    control,
+    name: ['cpf', 'cpf_participante'],
+  })
+  const cpfsIguais = cpfsSaoIguais(cpf, cpfParticipante)
+
+  useEffect(() => {
+    if (!cpfsIguais) return
+
+    showToast({
+      id: 'cpfs-iguais',
+      variant: 'destructive',
+      description: MENSAGEM_CPFS_IGUAIS,
+    })
+    return () => dismissToast('cpfs-iguais')
+  }, [cpfsIguais, dismissToast, showToast])
 
   return (
     <FormFieldEol
