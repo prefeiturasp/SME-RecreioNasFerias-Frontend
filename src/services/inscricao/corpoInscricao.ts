@@ -55,5 +55,16 @@ export function corpoInscricao(dados: DadosCadastroInscricao) {
     pode_ir_embora_sozinho: respostaSimNao(dados.podeIrEmboraSozinho),
     responsavel_retirada: dados.responsavelRetirada,
     autoriza_uso_piscina: respostaSimNao(dados.autorizaUsoPiscina),
+    responsavel_legal_realiza_inscricao: respostaSimNao(
+      dados.responsavelLegalRealizaInscricao,
+    ),
+    responsavel_pela_inscricao_nome:
+      dados.responsavelLegalRealizaInscricao === 'nao'
+        ? dados.responsavelPelaInscricaoNome
+        : '',
+    responsavel_pela_inscricao_cpf:
+      dados.responsavelLegalRealizaInscricao === 'nao'
+        ? dados.responsavelPelaInscricaoCpf
+        : '',
   }
 }

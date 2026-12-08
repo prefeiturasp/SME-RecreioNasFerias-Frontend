@@ -53,6 +53,9 @@ const dadosInscricaoExemplo: DadosCadastroInscricao = {
   responsavelRetirada: 'Maria Fernanda Santos',
   autorizaUsoPiscina: 'sim',
   tipoEscola: '',
+  responsavelLegalRealizaInscricao: '',
+  responsavelPelaInscricaoNome: '',
+  responsavelPelaInscricaoCpf: '',
 }
 
 const payloadEsperado = {
@@ -100,6 +103,9 @@ const payloadEsperado = {
   responsavel_retirada: 'Maria Fernanda Santos',
   autoriza_uso_piscina: true,
   tipo_escola: '',
+  responsavel_legal_realiza_inscricao: null,
+  responsavel_pela_inscricao_nome: '',
+  responsavel_pela_inscricao_cpf: '',
 } as const
 
 const respostaCadastroExemplo: Inscricao = {

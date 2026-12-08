@@ -7,8 +7,10 @@ import {
   MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
   MENSAGEM_IDADE_FORA_DA_FAIXA,
   MENSAGEM_INSCRICAO_EOL_EXISTENTE,
+  MENSAGEM_RESPONSAVEL_LEGAL_OBRIGATORIO,
   TIPO_ESTUDANTE_EXTERNO,
   TIPO_ESTUDANTE_REDE,
+  grupoExigeResponsavelLegal,
 } from './constantes'
 
 const telefone = z
@@ -73,6 +75,11 @@ export const formSchemaRascunho = z.object({
   responsavelRetirada: z.string(),
   autorizaUsoPiscina: z.enum(['sim', 'nao', '']),
   tipoEscola: z.enum(['ESTADUAL', 'PARTICULAR', '']),
+  responsavelLegalRealizaInscricao: z.enum(['sim', 'nao', '']),
+  responsavelPelaInscricaoNome: z.string(),
+  responsavelPelaInscricaoCpf: z
+    .string()
+    .regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
 })
 
 type DadosFormulario = z.infer<typeof formSchemaRascunho>
@@ -141,6 +148,46 @@ function validarIdentificacao(
   }
 }
 
+function validarResponsavelPelaInscricao(
+  dados: DadosFormulario,
+  adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
+) {
+  if (grupoExigeResponsavelLegal(dados.grupo)) {
+    if (dados.responsavelLegalRealizaInscricao !== 'sim') {
+      adicionarCampoObrigatorio(
+        'responsavelLegalRealizaInscricao',
+        MENSAGEM_RESPONSAVEL_LEGAL_OBRIGATORIO,
+      )
+    }
+    return
+  }
+
+  const tipoDefinido =
+    dados.tipoEstudante === TIPO_ESTUDANTE_REDE ||
+    dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO
+  if (!tipoDefinido) return
+
+  if (!dados.responsavelLegalRealizaInscricao) {
+    adicionarCampoObrigatorio('responsavelLegalRealizaInscricao')
+    return
+  }
+
+  if (dados.responsavelLegalRealizaInscricao !== 'nao') return
+
+  if (!dados.responsavelPelaInscricaoNome.trim()) {
+    adicionarCampoObrigatorio('responsavelPelaInscricaoNome')
+  }
+
+  if (!dados.responsavelPelaInscricaoCpf) {
+    adicionarCampoObrigatorio('responsavelPelaInscricaoCpf')
+  } else if (!validarCpf(dados.responsavelPelaInscricaoCpf)) {
+    adicionarCampoObrigatorio(
+      'responsavelPelaInscricaoCpf',
+      'Informe um CPF válido.',
+    )
+  }
+}
+
 const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
   const adicionarCampoObrigatorio = (
     caminho: string,
@@ -159,6 +206,7 @@ const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
   }
 
   validarIdentificacao(dados, adicionarCampoObrigatorio)
+  validarResponsavelPelaInscricao(dados, adicionarCampoObrigatorio)
 
   const exigeRespostasDoGrupo =
     dados.tipoEstudante === TIPO_ESTUDANTE_REDE ||

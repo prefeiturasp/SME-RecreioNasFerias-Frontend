@@ -47,6 +47,9 @@ const vazio = {
   responsavelRetirada: '',
   autorizaUsoPiscina: '',
   tipoEscola: '',
+  responsavelLegalRealizaInscricao: '',
+  responsavelPelaInscricaoNome: '',
+  responsavelPelaInscricaoCpf: '',
 }
 
 const externoProntoParaFinalizar = {
@@ -72,6 +75,7 @@ const externoProntoParaFinalizar = {
   podeIrEmboraSozinho: 'nao',
   responsavelRetirada: 'Maria Souza',
   autorizaUsoPiscina: 'sim',
+  responsavelLegalRealizaInscricao: 'sim',
 }
 
 describe('ParticipanteForm schema', () => {
@@ -146,6 +150,7 @@ describe('ParticipanteForm schema', () => {
       podeIrEmboraSozinho: 'nao',
       responsavelRetirada: 'Maria Souza',
       autorizaUsoPiscina: 'sim',
+      responsavelLegalRealizaInscricao: 'sim',
     })
 
     expect(resultado.success).toBe(true)
@@ -470,6 +475,7 @@ describe('ParticipanteForm schema', () => {
         podeIrEmboraSozinho: 'nao',
         responsavelRetirada: 'Maria Fernanda Santos',
         autorizaUsoPiscina: 'sim',
+        responsavelLegalRealizaInscricao: 'sim',
       }).success,
     ).toBe(true)
   })

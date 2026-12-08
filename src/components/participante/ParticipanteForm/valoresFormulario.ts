@@ -92,5 +92,10 @@ export function valoresFormularioDaInscricao(
     responsavelRetirada: inscricao.responsavel_retirada,
     autorizaUsoPiscina: respostaSimNaoOpcional(inscricao.autoriza_uso_piscina),
     tipoEscola: tipoEscolaDaInscricao(inscricao.tipo_escola),
+    responsavelLegalRealizaInscricao: respostaSimNaoOpcional(
+      inscricao.responsavel_legal_realiza_inscricao,
+    ),
+    responsavelPelaInscricaoNome: inscricao.responsavel_pela_inscricao_nome,
+    responsavelPelaInscricaoCpf: inscricao.responsavel_pela_inscricao_cpf,
   }
 }

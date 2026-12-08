@@ -46,6 +46,9 @@ const dados: DadosCadastroInscricao = {
   responsavelRetirada: 'Maria Souza',
   autorizaUsoPiscina: 'nao',
   tipoEscola: '',
+  responsavelLegalRealizaInscricao: '',
+  responsavelPelaInscricaoNome: '',
+  responsavelPelaInscricaoCpf: '',
 }
 
 describe('corpoInscricao', () => {

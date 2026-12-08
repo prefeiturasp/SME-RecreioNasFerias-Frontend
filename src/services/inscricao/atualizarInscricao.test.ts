@@ -55,6 +55,9 @@ const dadosInscricaoExemplo: DadosCadastroInscricao = {
   responsavelRetirada: 'Maria Souza',
   autorizaUsoPiscina: 'sim',
   tipoEscola: '',
+  responsavelLegalRealizaInscricao: '',
+  responsavelPelaInscricaoNome: '',
+  responsavelPelaInscricaoCpf: '',
 }
 
 const respostaAtualizacaoExemplo = {

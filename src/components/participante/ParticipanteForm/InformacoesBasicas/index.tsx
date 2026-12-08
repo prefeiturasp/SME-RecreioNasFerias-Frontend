@@ -4,6 +4,7 @@ import { useWatch } from 'react-hook-form'
 import type { FormValues } from '../schema'
 import { Card, CardContent } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
+import { FormFieldEol } from '@/components/ui/form-field-eol'
 import type { Dre } from '@/services/dre/types'
 import type { OpcaoChoice, PoloElegivel } from '@/services/inscricao/types'
 import { TIPO_ESTUDANTE_EXTERNO, TIPO_ESTUDANTE_REDE } from '../constantes'
@@ -14,6 +15,8 @@ import {
   DataNascimentoEstudanteExterno,
 } from './InformacoesBasicasEstudanteExterno'
 import { formatarDataBr } from '@/lib/formatarPeriodo'
+import { useToast } from '@/hooks/useToast'
+import { aplicarMascaraCpf, validarCpf } from '@/utils/mascarasEntrada'
 
 type InformacoesBasicasProps = {
   control: Control<FormValues>
@@ -161,7 +164,15 @@ export function InformacoesBasicas({
     () => grupos.find((opcao) => opcao.value === grupo)?.label ?? '',
     [grupo, grupos],
   )
-  const dataNascimento = useWatch({ control, name: 'dataNascimento' })
+  const [dataNascimento, responsavelLegalRealizaInscricao] = useWatch({
+    control,
+    name: ['dataNascimento', 'responsavelLegalRealizaInscricao'],
+  })
+  const exibeResponsavelPelaInscricao = useMemo(
+    () => responsavelLegalRealizaInscricao === 'nao',
+    [responsavelLegalRealizaInscricao],
+  )
+  const { dismissToast, showToast } = useToast()
   const estudanteRede = useMemo(
     () => tipoEstudante === TIPO_ESTUDANTE_REDE,
     [tipoEstudante],
@@ -282,6 +293,72 @@ export function InformacoesBasicas({
               os campos com os dados dessa pessoa.
             </CardContent>
           </Card>
+          <FormField
+            control={control}
+            name="responsavelLegalRealizaInscricao"
+            label={
+              <>
+                <span className="text-destructive">*</span> Quem está realizando
+                a inscrição é o responsável legal?
+              </>
+            }
+            type="radio"
+            options={[
+              { value: 'sim', label: 'Sim' },
+              { value: 'nao', label: 'Não' },
+            ]}
+            onChange={(valor) => {
+              if (valor !== 'sim') return
+              setValue('responsavelPelaInscricaoNome', '', {
+                shouldValidate: false,
+              })
+              setValue('responsavelPelaInscricaoCpf', '', {
+                shouldValidate: false,
+              })
+            }}
+          />
+          {exibeResponsavelPelaInscricao ? (
+            <>
+              <FormField
+                control={control}
+                name="responsavelPelaInscricaoNome"
+                label={
+                  <>
+                    <span className="text-destructive">*</span> Nome do(a)
+                    responsável pela inscrição
+                  </>
+                }
+                placeholder="Digite o nome do responsável pela inscrição"
+              />
+              <FormFieldEol
+                control={control}
+                name="responsavelPelaInscricaoCpf"
+                label={
+                  <>
+                    <span className="text-destructive">*</span> CPF do(a)
+                    responsável pela inscrição
+                  </>
+                }
+                placeholder="Digite o CPF do responsável pela inscrição"
+                maxLength={11}
+                maxLengthExibicao={14}
+                formatarExibicao={aplicarMascaraCpf}
+                onChange={(valor) => {
+                  if (valor.length === 11 && !validarCpf(valor)) {
+                    showToast({
+                      id: 'cpf-responsavel-inscricao-invalido',
+                      variant: 'destructive',
+                      title: 'CPF inválido',
+                      description:
+                        'Verifique os dígitos verificadores do CPF informado.',
+                    })
+                  } else {
+                    dismissToast('cpf-responsavel-inscricao-invalido')
+                  }
+                }}
+              />
+            </>
+          ) : null}
           <h3 className="mt-2 text-base font-semibold lg:col-span-2">
             Dados do participante
           </h3>
