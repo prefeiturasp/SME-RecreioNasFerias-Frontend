@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { Control, UseFormSetValue } from 'react-hook-form'
 import { useWatch } from 'react-hook-form'
 import type { FormValues } from '../schema'
+import { Card, CardContent } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
 import type { Dre } from '@/services/dre/types'
 import type { OpcaoChoice, PoloElegivel } from '@/services/inscricao/types'
@@ -274,6 +275,13 @@ export function InformacoesBasicas({
           <h3 className="mt-2 text-base font-semibold lg:col-span-2">
             Dados do(a) responsável pela inscrição
           </h3>
+          <Card className="rounded-md bg-blue-100 py-3 text-blue-800 shadow-none ring-0 lg:col-span-2">
+            <CardContent>
+              Caso o responsável pela inscrição não seja a mãe, o pai ou o
+              responsável legal, selecione &quot;Não&quot; abaixo para habilitar
+              os campos com os dados dessa pessoa.
+            </CardContent>
+          </Card>
           <h3 className="mt-2 text-base font-semibold lg:col-span-2">
             Dados do participante
           </h3>
