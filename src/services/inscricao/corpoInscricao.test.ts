@@ -80,6 +80,39 @@ describe('corpoInscricao', () => {
       tipo_logradouro: 'N/I',
       pode_ir_embora_sozinho: null,
       autoriza_uso_piscina: null,
+      responsavel_legal_realiza_inscricao: null,
+      responsavel_pela_inscricao_nome: '',
+      responsavel_pela_inscricao_cpf: '',
+    })
+  })
+
+  it('envia verdadeiro e omite nome e CPF quando o responsável legal inscreve', () => {
+    expect(
+      corpoInscricao({
+        ...dados,
+        responsavelLegalRealizaInscricao: 'sim',
+        responsavelPelaInscricaoNome: 'Tia Ana',
+        responsavelPelaInscricaoCpf: '12345678909',
+      }),
+    ).toMatchObject({
+      responsavel_legal_realiza_inscricao: true,
+      responsavel_pela_inscricao_nome: '',
+      responsavel_pela_inscricao_cpf: '',
+    })
+  })
+
+  it('envia falso com nome e CPF quando outra pessoa inscreve', () => {
+    expect(
+      corpoInscricao({
+        ...dados,
+        responsavelLegalRealizaInscricao: 'nao',
+        responsavelPelaInscricaoNome: 'Tia Ana',
+        responsavelPelaInscricaoCpf: '12345678909',
+      }),
+    ).toMatchObject({
+      responsavel_legal_realiza_inscricao: false,
+      responsavel_pela_inscricao_nome: 'Tia Ana',
+      responsavel_pela_inscricao_cpf: '12345678909',
     })
   })
 })

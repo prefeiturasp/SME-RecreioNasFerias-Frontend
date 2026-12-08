@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import formSchema, { formSchemaRascunho } from './schema'
-import { MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE } from './constantes'
+import {
+  MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
+  MENSAGEM_RESPONSAVEL_LEGAL_OBRIGATORIO,
+} from './constantes'
 
 const vazio = {
   grupo: '',
@@ -595,6 +598,154 @@ describe('ParticipanteForm schema', () => {
         unidadeEducacional: '',
         nomeTurma: '',
         ano: '',
+      }).success,
+    ).toBe(true)
+  })
+
+  it('aceita a pergunta em branco no rascunho', () => {
+    expect(
+      formSchemaRascunho.safeParse({
+        ...vazio,
+        grupo: 'QUATRO_A_14_ANOS',
+        tipoEstudante: 'ESTUDANTE_EXTERNO',
+        responsavelLegalRealizaInscricao: 'nao',
+        responsavelPelaInscricaoNome: '',
+        responsavelPelaInscricaoCpf: '',
+      }).success,
+    ).toBe(true)
+  })
+
+  it('rejeita CPF parcial de quem inscreve já no rascunho', () => {
+    const resultado = formSchemaRascunho.safeParse({
+      ...vazio,
+      responsavelPelaInscricaoCpf: '123',
+    })
+
+    expect(resultado.success).toBe(false)
+    if (resultado.success) return
+    expect(resultado.error.issues[0]?.message).toBe('Informe um CPF válido.')
+  })
+
+  it.each([
+    'BERCARIO_I',
+    'BERCARIO_II',
+    'MINI_GRUPO_I',
+    'MINI_GRUPO_II',
+  ])(
+    'exige que o responsável legal faça a inscrição em %s, dentro e fora da rede',
+    (grupo) => {
+      for (const tipoEstudante of [
+        'ESTUDANTE_DA_REDE',
+        'ESTUDANTE_EXTERNO',
+      ] as const) {
+        for (const resposta of ['', 'nao'] as const) {
+          const resultado = formSchema.safeParse({
+            ...vazio,
+            grupo,
+            tipoEstudante,
+            responsavelLegalRealizaInscricao: resposta,
+          })
+
+          expect(resultado.success).toBe(false)
+          if (resultado.success) return
+          expect(resultado.error.issues).toContainEqual(
+            expect.objectContaining({
+              path: ['responsavelLegalRealizaInscricao'],
+              message: MENSAGEM_RESPONSAVEL_LEGAL_OBRIGATORIO,
+            }),
+          )
+        }
+      }
+    },
+  )
+
+  it.each(['ESTUDANTE_DA_REDE', 'ESTUDANTE_EXTERNO'] as const)(
+    'exige a pergunta ao finalizar %s fora dos agrupamentos infantis',
+    (tipoEstudante) => {
+      const resultado = formSchema.safeParse({
+        ...vazio,
+        grupo: 'QUATRO_A_14_ANOS',
+        tipoEstudante,
+        responsavelLegalRealizaInscricao: '',
+      })
+
+      expect(resultado.success).toBe(false)
+      if (resultado.success) return
+      expect(resultado.error.issues).toContainEqual(
+        expect.objectContaining({
+          path: ['responsavelLegalRealizaInscricao'],
+          message: 'Este campo é obrigatório.',
+        }),
+      )
+    },
+  )
+
+  it('exige nome e CPF quando outra pessoa faz a inscrição', () => {
+    const resultado = formSchema.safeParse({
+      ...vazio,
+      ...externoProntoParaFinalizar,
+      tipoEscola: 'ESTADUAL',
+      responsavelLegalRealizaInscricao: 'nao',
+      responsavelPelaInscricaoNome: '   ',
+      responsavelPelaInscricaoCpf: '',
+    })
+
+    expect(resultado.success).toBe(false)
+    if (resultado.success) return
+    expect(resultado.error.issues.map((issue) => issue.path[0])).toEqual([
+      'responsavelPelaInscricaoNome',
+      'responsavelPelaInscricaoCpf',
+    ])
+  })
+
+  it('rejeita CPF inválido de quem inscreve', () => {
+    const resultado = formSchema.safeParse({
+      ...vazio,
+      ...externoProntoParaFinalizar,
+      tipoEscola: 'ESTADUAL',
+      responsavelLegalRealizaInscricao: 'nao',
+      responsavelPelaInscricaoNome: 'Tia Ana',
+      responsavelPelaInscricaoCpf: '11111111111',
+    })
+
+    expect(resultado.success).toBe(false)
+    if (resultado.success) return
+    expect(resultado.error.issues).toEqual([
+      expect.objectContaining({
+        path: ['responsavelPelaInscricaoCpf'],
+        message: 'Informe um CPF válido.',
+      }),
+    ])
+  })
+
+  it('aceita nome e CPF quando outra pessoa faz a inscrição', () => {
+    expect(
+      formSchema.safeParse({
+        ...vazio,
+        ...externoProntoParaFinalizar,
+        tipoEscola: 'ESTADUAL',
+        responsavelLegalRealizaInscricao: 'nao',
+        responsavelPelaInscricaoNome: 'Tia Ana',
+        responsavelPelaInscricaoCpf: '12345678909',
+      }).success,
+    ).toBe(true)
+  })
+
+  it('aceita sim ao finalizar estudante da rede fora dos agrupamentos infantis', () => {
+    expect(
+      formSchema.safeParse({
+        ...vazio,
+        grupo: 'QUATRO_A_14_ANOS',
+        tipoEstudante: 'ESTUDANTE_DA_REDE',
+        cpf: '12345678901',
+        telefone1: '11999999999',
+        email: 'ana@email.com',
+        dreCodigoEol: 'dre',
+        polo: 'polo',
+        podeIrEmboraSozinho: 'nao',
+        responsavelRetirada: 'Maria Souza',
+        autorizaUsoPiscina: 'sim',
+        responsavelLegalRealizaInscricao: 'sim',
       }).success,
     ).toBe(true)
   })
