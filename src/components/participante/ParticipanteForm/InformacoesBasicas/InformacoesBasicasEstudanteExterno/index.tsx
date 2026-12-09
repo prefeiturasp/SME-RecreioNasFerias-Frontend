@@ -4,7 +4,6 @@ import { Input } from '@/components/ui/input'
 import { useGetDuplicidadeCPFInscricaoExterna } from '@/hooks/useGetDuplicidadeCPFInscricaoExterna'
 import {
   aplicarMascaraCpf,
-  aplicarMascaraData,
   cpfsSaoIguais,
   validarCpf,
 } from '@/utils/mascarasEntrada'
@@ -16,7 +15,6 @@ import {
   type Control,
   type UseFormSetValue,
 } from 'react-hook-form'
-import { formatarDataBr } from '@/lib/formatarPeriodo'
 import {
   IDADE_MINIMA_INVALIDA,
   MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
@@ -25,6 +23,10 @@ import {
 } from '../../constantes'
 import { useToast } from '@/hooks/useToast'
 import type { FormValues } from '../../schema'
+import {
+  formataDataParaExibicao,
+  formataDataParaValorDoFormulario,
+} from '@/utils/formataDataNascimentoEstudanteExterno'
 
 type InformacoesBasicasEstudanteExternoProps = {
   control: Control<FormValues>
@@ -133,9 +135,11 @@ export const DataNascimentoEstudanteExterno = ({
             maxLength={10}
             placeholder="DD/MM/AAAA"
             className="h-10 rounded-sm border-input-border-muted"
-            value={paraExibicao(field.value)}
+            value={formataDataParaExibicao(field.value)}
             onChange={(evento) => {
-              const valor = paraValorDoFormulario(evento.target.value)
+              const valor = formataDataParaValorDoFormulario(
+                evento.target.value,
+              )
               field.onChange(valor)
 
               const idade = calcularIdadeDetalhada(valor)
@@ -155,28 +159,6 @@ export const DataNascimentoEstudanteExterno = ({
       )}
     />
   )
-}
-
-// O formulário guarda AAAA-MM-DD quando a data está completa e válida;
-// enquanto o usuário digita, guarda o texto mascarado parcial.
-function paraExibicao(valor: string): string {
-  return /^\d{4}-\d{2}-\d{2}/.test(valor) ? formatarDataBr(valor) : valor
-}
-
-function paraValorDoFormulario(texto: string): string {
-  const mascarado = aplicarMascaraData(texto)
-  if (mascarado.length < 10) return mascarado
-
-  const [dia, mes, ano] = mascarado.split('/').map(Number)
-  const data = new Date(ano, mes - 1, dia)
-  const valida =
-    ano >= 1000 &&
-    data.getFullYear() === ano &&
-    data.getMonth() === mes - 1 &&
-    data.getDate() === dia
-  if (!valida) return mascarado
-
-  return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
 }
 
 export const CPFResponsavelEstudanteExterno = ({
@@ -206,7 +188,8 @@ export const CPFResponsavelEstudanteExterno = ({
       name="cpf"
       label={
         <>
-          <span className="text-destructive">*</span> CPF do(a) responsável legal
+          <span className="text-destructive">*</span> CPF do(a) responsável
+          legal
         </>
       }
       placeholder="Digite o CPF do(a) responsável legal"
