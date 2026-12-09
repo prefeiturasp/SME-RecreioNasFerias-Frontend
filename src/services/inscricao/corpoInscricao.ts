@@ -66,5 +66,6 @@ export function corpoInscricao(dados: DadosCadastroInscricao) {
       dados.responsavelLegalRealizaInscricao === 'nao'
         ? dados.responsavelPelaInscricaoCpf
         : '',
+    aceitou_termo_lgpd: dados.aceitouTermoLgpd,
   }
 }

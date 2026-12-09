@@ -56,6 +56,7 @@ const dadosInscricaoExemplo: DadosCadastroInscricao = {
   responsavelLegalRealizaInscricao: '',
   responsavelPelaInscricaoNome: '',
   responsavelPelaInscricaoCpf: '',
+  aceitouTermoLgpd: true,
 }
 
 const payloadEsperado = {
@@ -106,6 +107,7 @@ const payloadEsperado = {
   responsavel_legal_realiza_inscricao: null,
   responsavel_pela_inscricao_nome: '',
   responsavel_pela_inscricao_cpf: '',
+  aceitou_termo_lgpd: true,
 } as const
 
 const respostaCadastroExemplo: Inscricao = {

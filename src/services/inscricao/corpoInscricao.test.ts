@@ -49,6 +49,7 @@ const dados: DadosCadastroInscricao = {
   responsavelLegalRealizaInscricao: '',
   responsavelPelaInscricaoNome: '',
   responsavelPelaInscricaoCpf: '',
+  aceitouTermoLgpd: true,
 }
 
 describe('corpoInscricao', () => {

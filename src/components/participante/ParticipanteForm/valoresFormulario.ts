@@ -97,5 +97,6 @@ export function valoresFormularioDaInscricao(
     ),
     responsavelPelaInscricaoNome: inscricao.responsavel_pela_inscricao_nome,
     responsavelPelaInscricaoCpf: inscricao.responsavel_pela_inscricao_cpf,
+    aceitouTermoLgpd: inscricao.aceitou_termo_lgpd,
   }
 }

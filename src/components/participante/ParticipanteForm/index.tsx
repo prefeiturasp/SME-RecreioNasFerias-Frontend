@@ -1,6 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type FieldErrors,
+} from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import {
   grupoExigeEstudanteDaRede,
@@ -12,12 +24,19 @@ import { InformacoesBasicas } from './InformacoesBasicas'
 import { InformacoesPorGrupo } from './InformacoesPorGrupo'
 import { SecaoFormulario } from './SecaoFormulario'
 import type { FormValues } from './schema'
-import formSchema, { formSchemaRascunho } from './schema'
+import formSchema, {
+  aceitouTermoLgpdBase,
+  formSchemaRascunho,
+} from './schema'
 
 import { BlocoTexto } from '@/components/BlocoTexto'
 import { IndicadorCarregamento } from '@/components/IndicadorCarregamento'
+import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/button'
-import { FieldGroup } from '@/components/ui/field'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DialogDescription } from '@/components/ui/dialog'
+import { Field, FieldError, FieldGroup } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
 import { useGetDres } from '@/hooks/useGetDres'
 import { useGetInscricao } from '@/hooks/useGetInscricao'
 import { useGetParticipanteCpf } from '@/hooks/useGetParticipanteCpf'
@@ -34,10 +53,13 @@ import type {
 } from '@/services/inscricao/types'
 import { InformacoesSaude } from './InformacoesSaude/index'
 import { valoresFormularioDaInscricao } from './valoresFormulario'
+import { DeclaracaoConsentimentoLGPD } from './DeclaracaoConsentimentoLGPD'
 
 type ParticipanteFormProps = {
   inscricaoId?: string
 }
+
+type AcaoEnvio = 'rascunho' | 'finalizar'
 
 function impedirBlurAntesDoClique(evento: MouseEvent<HTMLButtonElement>) {
   evento.preventDefault()
@@ -136,6 +158,10 @@ export function ParticipanteForm({
   const [informacoesPorGrupoAberta, setInformacoesPorGrupoAberta] =
     useState(false)
   const [informacoesSaudeAberta, setInformacoesSaudeAberta] = useState(false)
+  const [termoLgpdAberto, setTermoLgpdAberto] = useState(false)
+  const [modalTermoLgpdAberto, setModalTermoLgpdAberto] = useState(false)
+  const [acaoPendente, setAcaoPendente] = useState<AcaoEnvio | null>(null)
+  const idCheckboxDeclaracao = useId()
   const [temErroInscricaoEolDuplicada, setTemErroInscricaoEolDuplicada] =
     useState(false)
   const editando = useMemo(() => Boolean(inscricaoId), [inscricaoId])
@@ -158,6 +184,7 @@ export function ParticipanteForm({
       cpf_participante: '',
       possuiInscricaoCpfParticipante: false,
       possuiInscricaoEolParticipante: false,
+      aceitouTermoLgpd: false,
       nomeCompleto: '',
       dataNascimento: '',
       nomeResponsavel: '',
@@ -266,6 +293,7 @@ export function ParticipanteForm({
       responsavelLegalRealizaInscricao,
       responsavelPelaInscricaoNome,
       responsavelPelaInscricaoCpf,
+      aceitouTermoLgpd: false,
     })
     setOrigemConsulta(null)
     setCodigoEolConsulta(undefined)
@@ -336,7 +364,7 @@ export function ParticipanteForm({
   }
 
   function consultarParticipante(codigoEol: string) {
-    if (!codigoEol) return
+    if (modalTermoLgpdAberto || !codigoEol) return
 
     buscaVigente.current = 'codigoEol'
     setCpfConsulta(undefined)
@@ -352,7 +380,7 @@ export function ParticipanteForm({
   }
 
   function consultarPorCpf(cpf: string) {
-    if (!cpf) return
+    if (modalTermoLgpdAberto || !cpf) return
 
     buscaVigente.current = 'cpf'
     setCodigoEolConsulta(undefined)
@@ -553,6 +581,7 @@ export function ParticipanteForm({
       dadosSemInscricaoCpfParticipante,
       'possuiInscricaoCpfParticipante',
     )
+    Reflect.deleteProperty(dadosSemInscricaoCpfParticipante, 'aceitouTermoLgpd')
     const {
       criancaComDeficiencia,
       qualDeficiencia,
@@ -610,6 +639,7 @@ export function ParticipanteForm({
         temConvenioMedico === 'sim' ? textoOuVazio(qualConvenioMedico) : '',
       tipoEscola:
         dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO ? dados.tipoEscola : '',
+      aceitouTermoLgpd: dados.aceitouTermoLgpd,
     }
 
     gravacaoMutation.mutate(dadosCadastro, {
@@ -635,144 +665,296 @@ export function ParticipanteForm({
     return <IndicadorCarregamento mensagem="Carregando inscrição..." />
   }
 
+  function fecharModalDeclaracao(preservarConsentimento = false) {
+    setModalTermoLgpdAberto(false)
+    if (!preservarConsentimento) {
+      form.setValue('aceitouTermoLgpd', false)
+    }
+  }
+
+  function expandirSecoesComErros(erros: FieldErrors<FormValues>) {
+    if (CAMPOS_DO_GRUPO.some((campo) => erros[campo])) {
+      setInformacoesPorGrupoAberta(true)
+    }
+    if (CAMPOS_DE_SAUDE.some((campo) => erros[campo])) {
+      setInformacoesSaudeAberta(true)
+    }
+  }
+
+  function definirSchemaEnvio(acao: AcaoEnvio) {
+    schemaEnvio.current =
+      !inscricaoId && acao === 'rascunho' ? formSchemaRascunho : formSchema
+  }
+
+  function validarESalvar(acao: AcaoEnvio) {
+    definirSchemaEnvio(acao)
+    void form.handleSubmit(salvar, expandirSecoesComErros)()
+  }
+
+  async function validarAntesDeAbrirModal(acao: AcaoEnvio) {
+    definirSchemaEnvio(acao)
+    const schemaComConsentimento = schemaEnvio.current
+    schemaEnvio.current = schemaComConsentimento.safeExtend({
+      aceitouTermoLgpd: aceitouTermoLgpdBase,
+    })
+
+    try {
+      await form.handleSubmit(
+        () => {
+          setAcaoPendente(acao)
+          form.setValue('aceitouTermoLgpd', false)
+          setModalTermoLgpdAberto(true)
+        },
+        expandirSecoesComErros,
+      )()
+    } finally {
+      schemaEnvio.current = schemaComConsentimento
+    }
+  }
+
+  async function confirmarDeclaracao() {
+    if (!acaoPendente) return
+
+    if (!(await form.trigger('aceitouTermoLgpd'))) return
+
+    const acao = acaoPendente
+    fecharModalDeclaracao(true)
+    validarESalvar(acao)
+  }
+
   return (
-    <form
-      noValidate
-      aria-label={
-        inscricaoId
-          ? 'Formulário de edição de participante'
-          : 'Formulário de cadastro de participante'
-      }
-      onSubmit={(evento) => {
-        const submitter = evento.nativeEvent.submitter
-        schemaEnvio.current =
-          inscricaoId ||
-          !(
+    <>
+      <form
+        noValidate
+        aria-label={
+          inscricaoId
+            ? 'Formulário de edição de participante'
+            : 'Formulário de cadastro de participante'
+        }
+        onSubmit={(evento) => {
+          evento.preventDefault()
+          const submitter = evento.nativeEvent.submitter
+          const acao: AcaoEnvio =
             submitter instanceof HTMLElement &&
             submitter.dataset.acao === 'rascunho'
-          )
-            ? formSchema
-            : formSchemaRascunho
-        void form.handleSubmit(salvar, (erros) => {
-          if (CAMPOS_DO_GRUPO.some((campo) => erros[campo])) {
-            setInformacoesPorGrupoAberta(true)
+              ? 'rascunho'
+              : 'finalizar'
+
+          if (inscricaoId) {
+            validarESalvar(acao)
+            return
           }
-          if (CAMPOS_DE_SAUDE.some((campo) => erros[campo])) {
-            setInformacoesSaudeAberta(true)
-          }
-        })(evento)
-      }}
-      className="rounded-sm bg-background p-8 shadow-card max-md:p-4"
-    >
-      <FieldGroup className="gap-8">
-        <BlocoTexto>
-          Usuário deve visualizar texto com orientações que precisa compartilhar
-          com familiares e responsáveis.
-        </BlocoTexto>
 
-        <div className="flex flex-col gap-4">
-          <SecaoFormulario titulo="Informações Básicas" aberta>
-            <InformacoesBasicas
-              control={form.control}
-              setValue={form.setValue}
-              grupo={grupo}
-              tipoTravado={tipoTravado}
-              camposLiberados={camposLiberados}
-              tipoEstudante={tipoEstudante}
-              dreCodigoEol={dreCodigoEol}
-              dres={dres}
-              polos={polos}
-              tiposEstudante={tiposEstudante}
-              grupos={grupos}
-              consultandoCodigoEol={consultaParticipante.isFetching}
-              consultandoCpf={consultaCpf.isFetching}
-              onBuscarCodigoEol={consultarParticipante}
-              aoMudarCodigoEol={aoMudarCodigoEol}
-              onBuscarCpf={consultarPorCpf}
-              aoMudarCpf={aoMudarCpf}
-              aoMudarGrupo={aoMudarGrupo}
-              aoMudarTipoEstudante={aoMudarTipoEstudante}
-              aoMudarDre={aoMudarDre}
-              eolDesabilitado={eolDesabilitado}
-              cpfDesabilitado={cpfDesabilitado}
-              identificacaoBloqueada={editando}
-              cpfParticipanteDaInscricao={
-                editando ? inscricaoQuery.data?.cpf_participante : undefined
-              }
-            />
-          </SecaoFormulario>
+          void validarAntesDeAbrirModal(acao)
+        }}
+        className="rounded-sm bg-background p-8 shadow-card max-md:p-4"
+      >
+        <FieldGroup className="gap-8">
+          <BlocoTexto>
+            Usuário deve visualizar texto com orientações que precisa
+            compartilhar com familiares e responsáveis.
+          </BlocoTexto>
 
-          {camposLiberados && (
-            <SecaoFormulario
-              titulo="Informações por Grupo"
-              aberta={informacoesPorGrupoAberta}
-              aoMudarAbertura={setInformacoesPorGrupoAberta}
-            >
-              <InformacoesPorGrupo
-                control={form.control}
-                grupos={grupos}
-                tipoEstudante={tipoEstudante}
-                idadeDetalhada={
-                  editando ? inscricaoQuery.data?.idade_detalhada : undefined
-                }
-                dataNascimentoInicial={
-                  editando
-                    ? (inscricaoQuery.data?.data_nascimento ?? '')
-                    : undefined
-                }
-              />
-            </SecaoFormulario>
-          )}
-
-          {camposLiberados && (
-            <SecaoFormulario
-              titulo="Informações de Saúde"
-              aberta={informacoesSaudeAberta}
-              aoMudarAbertura={setInformacoesSaudeAberta}
-            >
-              <InformacoesSaude
+          <div className="flex flex-col gap-4">
+            <SecaoFormulario titulo="Informações Básicas" aberta>
+              <InformacoesBasicas
                 control={form.control}
                 setValue={form.setValue}
+                grupo={grupo}
+                tipoTravado={tipoTravado}
+                camposLiberados={camposLiberados}
+                tipoEstudante={tipoEstudante}
+                dreCodigoEol={dreCodigoEol}
+                dres={dres}
+                polos={polos}
+                tiposEstudante={tiposEstudante}
+                grupos={grupos}
+                consultandoCodigoEol={consultaParticipante.isFetching}
+                consultandoCpf={consultaCpf.isFetching}
+                onBuscarCodigoEol={consultarParticipante}
+                aoMudarCodigoEol={aoMudarCodigoEol}
+                onBuscarCpf={consultarPorCpf}
+                aoMudarCpf={aoMudarCpf}
+                aoMudarGrupo={aoMudarGrupo}
+                aoMudarTipoEstudante={aoMudarTipoEstudante}
+                aoMudarDre={aoMudarDre}
+                eolDesabilitado={eolDesabilitado}
+                cpfDesabilitado={cpfDesabilitado}
+                identificacaoBloqueada={editando}
+                cpfParticipanteDaInscricao={
+                  editando ? inscricaoQuery.data?.cpf_participante : undefined
+                }
               />
             </SecaoFormulario>
-          )}
-        </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 max-md:flex-col-reverse max-md:[&>button]:w-full">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
-            onClick={() => navigate('/inscricoes-participantes')}
-          >
-            Cancelar
-          </Button>
-          {editando ? null : (
+            {camposLiberados && (
+              <SecaoFormulario
+                titulo="Informações por Grupo"
+                aberta={informacoesPorGrupoAberta}
+                aoMudarAbertura={setInformacoesPorGrupoAberta}
+              >
+                <InformacoesPorGrupo
+                  control={form.control}
+                  grupos={grupos}
+                  tipoEstudante={tipoEstudante}
+                  idadeDetalhada={
+                    editando ? inscricaoQuery.data?.idade_detalhada : undefined
+                  }
+                  dataNascimentoInicial={
+                    editando
+                      ? (inscricaoQuery.data?.data_nascimento ?? '')
+                      : undefined
+                  }
+                />
+              </SecaoFormulario>
+            )}
+
+            {camposLiberados && (
+              <SecaoFormulario
+                titulo="Informações de Saúde"
+                aberta={informacoesSaudeAberta}
+                aoMudarAbertura={setInformacoesSaudeAberta}
+              >
+                <InformacoesSaude
+                  control={form.control}
+                  setValue={form.setValue}
+                />
+              </SecaoFormulario>
+            )}
+
+            {inscricaoId && (
+              <SecaoFormulario
+                titulo="Declaração de ciência sobre o tratamento de Dados Pessoais"
+                aberta={termoLgpdAberto}
+                aoMudarAbertura={setTermoLgpdAberto}
+              >
+                <DeclaracaoConsentimentoLGPD
+                  control={form.control}
+                />
+              </SecaoFormulario>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 max-md:flex-col-reverse max-md:[&>button]:w-full">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
+              onClick={() => navigate('/inscricoes-participantes')}
+            >
+              Cancelar
+            </Button>
+            {editando ? null : (
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={
+                  cadastroMutation.isPending || atualizacaoMutation.isPending
+                }
+                className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
+                data-acao="rascunho"
+                onMouseDown={impedirBlurAntesDoClique}
+              >
+                Salvar Rascunho
+              </Button>
+            )}
             <Button
               type="submit"
-              variant="outline"
               disabled={
                 cadastroMutation.isPending || atualizacaoMutation.isPending
               }
-              className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
-              data-acao="rascunho"
+              className="h-9.5 rounded-sm bg-brand-dark px-4 font-bold text-background hover:bg-brand-dark-hover disabled:bg-button-primary-disabled-bg disabled:opacity-100"
               onMouseDown={impedirBlurAntesDoClique}
             >
-              Salvar Rascunho
+              Finalizar Inscrição
             </Button>
-          )}
-          <Button
-            type="submit"
-            disabled={
-              cadastroMutation.isPending || atualizacaoMutation.isPending
-            }
-            className="h-9.5 rounded-sm bg-brand-dark px-4 font-bold text-background hover:bg-brand-dark-hover disabled:bg-button-primary-disabled-bg disabled:opacity-100"
-            onMouseDown={impedirBlurAntesDoClique}
-          >
-            Finalizar Inscrição
-          </Button>
-        </div>
-      </FieldGroup>
-    </form>
+          </div>
+        </FieldGroup>
+      </form>
+
+      <Modal
+        aberto={modalTermoLgpdAberto}
+        titulo="Declaração de ciência sobre o tratamento de Dados Pessoais"
+        tituloClassName="text-xl font-bold leading-tight font-sans"
+        className="max-h-6xl overflow-y-auto sm:max-w-2xl"
+        exibirBotaoFechar
+        fecharAoClicarFora={false}
+        onOpenChange={(aberto) => {
+          if (aberto) {
+            setModalTermoLgpdAberto(true)
+          } else {
+            fecharModalDeclaracao()
+          }
+        }}
+        acoes={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fecharModalDeclaracao()}
+            >
+              Cancelar
+            </Button>
+            <Button type="button" onClick={confirmarDeclaracao}>
+              {acaoPendente === 'rascunho'
+                ? 'Salvar Rascunho'
+                : 'Finalizar Inscrição'}
+            </Button>
+          </>
+        }
+      >
+        <>
+          <DialogDescription className="py-6 px-2 space-y-4 text-base text-foreground text-sm">
+            <span className="block">
+              Declaro que estou realizando este cadastro em nome do participante
+              e do responsável identificados nesse formulário e que as
+              informações fornecidas são verdadeiras e foram prestadas para a
+              finalidade informada.
+            </span>
+            <span className="block">
+              Os dados serão utilizados durante todas as atividades do programa
+              Recreio nas Férias.
+            </span>
+            <span className="block">
+              Estou ciente de que os dados pessoais informados serão tratados
+              pelo órgão responsável, de acordo com a legislação aplicável,
+              incluindo a Lei nº 13.709/2018 (LGPD), para as finalidades
+              apresentadas neste formulário.
+            </span>
+          </DialogDescription>
+          <Controller
+            control={form.control}
+            name="aceitouTermoLgpd"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id={idCheckboxDeclaracao}
+                    checked={field.value}
+                    onBlur={field.onBlur}
+                    aria-invalid={fieldState.invalid}
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked === true)
+                      if (checked === true) {
+                        form.clearErrors('aceitouTermoLgpd')
+                      }
+                    }}
+                  />
+                  <Label
+                    htmlFor={idCheckboxDeclaracao}
+                    className="text-sm font-sans"
+                  >
+                    Li e estou ciente da declaração acima.
+                  </Label>
+                </div>
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
+          />
+        </>
+      </Modal>
+    </>
   )
 }
