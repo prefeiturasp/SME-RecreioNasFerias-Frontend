@@ -29,16 +29,21 @@ const telefone = z
 
 export const aceitouTermoLgpdBase = z.boolean()
 
-export const formSchemaRascunho = z.object({
+const formSchemaBase = z.object({
   grupo: z.string(),
   tipoEstudante: z.string(),
   codigoEol: z.string(),
   cpf: z.string().regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
-  cpf_participante: z.string().regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
+  cpf_participante: z
+    .string()
+    .regex(/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})?$/, 'Informe um CPF válido.'),
   possuiInscricaoCpfParticipante: z.boolean(),
   possuiInscricaoEolParticipante: z.boolean(),
   nomeCompleto: z.string(),
-  dataNascimento: z.string(),
+  dataNascimento: z.string().refine((valor) => {
+    const idade = calcularIdadeDetalhada(valor)
+    return !idade || idade.anos < IDADE_MINIMA_INVALIDA
+  }, MENSAGEM_IDADE_FORA_DA_FAIXA),
   nomeResponsavel: z.string(),
   nomeSocialResponsavel: z.string(),
   cep: z.string(),
@@ -93,21 +98,22 @@ export const formSchemaRascunho = z.object({
   ),
 })
 
-type DadosFormulario = z.infer<typeof formSchemaRascunho>
+type DadosFormulario = z.infer<typeof formSchemaBase>
 type AdicionarCampoObrigatorio = (caminho: string, mensagem?: string) => void
 
 function validarEstudanteExterno(
   dados: DadosFormulario,
   adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
+  exigirCampos: boolean,
 ) {
   if (!dados.cpf_participante) {
-    adicionarCampoObrigatorio('cpf_participante')
+    if (exigirCampos) adicionarCampoObrigatorio('cpf_participante')
   } else if (!validarCpf(dados.cpf_participante)) {
     adicionarCampoObrigatorio('cpf_participante', 'Informe um CPF válido.')
   }
 
   if (!dados.cpf) {
-    adicionarCampoObrigatorio('cpf')
+    if (exigirCampos) adicionarCampoObrigatorio('cpf')
   } else if (!validarCpf(dados.cpf)) {
     adicionarCampoObrigatorio('cpf', 'Informe um CPF válido.')
   }
@@ -118,6 +124,12 @@ function validarEstudanteExterno(
       MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
     )
   }
+
+  if (cpfsSaoIguais(dados.cpf, dados.cpf_participante)) {
+    adicionarCampoObrigatorio('cpf', MENSAGEM_CPFS_IGUAIS)
+  }
+
+  if (!exigirCampos) return
 
   const camposObrigatoriosEstudanteExterno = [
     'nomeCompleto',
@@ -134,18 +146,15 @@ function validarEstudanteExterno(
   for (const campo of camposObrigatoriosEstudanteExterno) {
     if (!dados[campo]) adicionarCampoObrigatorio(campo)
   }
-
-  if (cpfsSaoIguais(dados.cpf, dados.cpf_participante)) {
-    adicionarCampoObrigatorio('cpf', MENSAGEM_CPFS_IGUAIS)
-  }
 }
 
 function validarIdentificacao(
   dados: DadosFormulario,
   adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
+  exigirCampos: boolean,
 ) {
   if (dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO) {
-    validarEstudanteExterno(dados, adicionarCampoObrigatorio)
+    validarEstudanteExterno(dados, adicionarCampoObrigatorio, exigirCampos)
     return
   }
 
@@ -154,6 +163,13 @@ function validarIdentificacao(
   }
 
   const codigoEolValido = /^\d{6,7}$/.test(dados.codigoEol)
+  if (!exigirCampos) {
+    if (dados.codigoEol && !codigoEolValido) {
+      adicionarCampoObrigatorio('codigoEol', 'Informe um código EOL válido.')
+    }
+    return
+  }
+
   const cpfValido = /^\d{11}$/.test(dados.cpf)
 
   if (!codigoEolValido && !cpfValido) {
@@ -203,24 +219,25 @@ function validarResponsavelPelaInscricao(
   }
 }
 
-const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
-  const adicionarCampoObrigatorio = (
-    caminho: string,
-    mensagem = 'Este campo é obrigatório.',
-  ) => {
+function criarAdicionadorDeErro(contexto: z.RefinementCtx) {
+  return (caminho: string, mensagem = 'Este campo é obrigatório.') => {
     contexto.addIssue({
       code: 'custom',
       path: [caminho],
       message: mensagem,
     })
   }
+}
 
-  const idade = calcularIdadeDetalhada(dados.dataNascimento)
-  if (idade && idade.anos >= IDADE_MINIMA_INVALIDA) {
-    adicionarCampoObrigatorio('dataNascimento', MENSAGEM_IDADE_FORA_DA_FAIXA)
-  }
+export const formSchemaRascunho = formSchemaBase.superRefine(
+  (dados, contexto) => {
+    validarIdentificacao(dados, criarAdicionadorDeErro(contexto), false)
+  },
+)
 
-  validarIdentificacao(dados, adicionarCampoObrigatorio)
+const formSchema = formSchemaBase.superRefine((dados, contexto) => {
+  const adicionarCampoObrigatorio = criarAdicionadorDeErro(contexto)
+  validarIdentificacao(dados, adicionarCampoObrigatorio, true)
   validarResponsavelPelaInscricao(dados, adicionarCampoObrigatorio)
 
   const exigeRespostasDoGrupo =
@@ -338,7 +355,7 @@ const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
       caminho: 'podeIrEmboraSozinho',
     },
     {
-      condicao: exigeRespostasDoGrupo,
+      condicao: exigeRespostasDoGrupo && dados.podeIrEmboraSozinho !== 'sim',
       preenchido: Boolean(dados.responsavelRetirada.trim()),
       caminho: 'responsavelRetirada',
     },

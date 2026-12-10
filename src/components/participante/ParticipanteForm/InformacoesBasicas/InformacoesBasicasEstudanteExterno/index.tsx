@@ -36,17 +36,19 @@ type CPFParticipanteEstudanteExternoProps =
   InformacoesBasicasEstudanteExternoProps & {
     setValue: UseFormSetValue<FormValues>
     cpfDaInscricao?: string
+    readOnly?: boolean
   }
 
 export const CPFParticipanteEstudanteExterno = ({
   control,
   setValue,
   cpfDaInscricao,
+  readOnly = false,
 }: Readonly<CPFParticipanteEstudanteExternoProps>) => {
   const cpf = useWatch({ control, name: 'cpf_participante' })
   const consultaHabilitada = useMemo(
-    () => cpfDaInscricao === undefined || cpf !== cpfDaInscricao,
-    [cpf, cpfDaInscricao],
+    () => !readOnly && (cpfDaInscricao === undefined || cpf !== cpfDaInscricao),
+    [cpf, cpfDaInscricao, readOnly],
   )
   const consultaDuplicidade = useGetDuplicidadeCPFInscricaoExterna(
     cpf,
@@ -76,6 +78,7 @@ export const CPFParticipanteEstudanteExterno = ({
     <FormFieldEol
       control={control}
       name="cpf_participante"
+      readOnly={readOnly}
       onChange={(valor) => {
         setValue('possuiInscricaoCpfParticipante', false, {
           shouldValidate: false,

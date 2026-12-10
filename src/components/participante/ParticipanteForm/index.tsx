@@ -244,10 +244,12 @@ export function ParticipanteForm({
     () => choicesQuery.data?.grupo_inscricao ?? [],
     [choicesQuery.data?.grupo_inscricao],
   )
-  const tipoTravado = useMemo(
-    () => editando || grupoExigeEstudanteDaRede(grupo),
-    [editando, grupo],
-  )
+  const editandoRascunhoExterno =
+    inscricaoQuery.data?.tipo_estudante === TIPO_ESTUDANTE_EXTERNO &&
+    inscricaoQuery.data.status === 'RASCUNHO'
+  const identificacaoBloqueada = editando && !editandoRascunhoExterno
+  const tipoTravado = identificacaoBloqueada || grupoExigeEstudanteDaRede(grupo)
+  const podeSalvarRascunho = !identificacaoBloqueada
   const aguardandoEdicao = useMemo(
     () =>
       editando &&
@@ -261,9 +263,12 @@ export function ParticipanteForm({
   )
 
   function aoMudarGrupo(valor: string) {
+    const exigeEstudanteDaRede = grupoExigeEstudanteDaRede(valor)
+    if (editandoRascunhoExterno && !exigeEstudanteDaRede) return
+
     form.setValue(
       'tipoEstudante',
-      grupoExigeEstudanteDaRede(valor) ? TIPO_ESTUDANTE_REDE : '',
+      exigeEstudanteDaRede ? TIPO_ESTUDANTE_REDE : '',
     )
   }
 
@@ -683,7 +688,9 @@ export function ParticipanteForm({
 
   function definirSchemaEnvio(acao: AcaoEnvio) {
     schemaEnvio.current =
-      !inscricaoId && acao === 'rascunho' ? formSchemaRascunho : formSchema
+      podeSalvarRascunho && acao === 'rascunho'
+        ? formSchemaRascunho
+        : formSchema
   }
 
   function validarESalvar(acao: AcaoEnvio) {
@@ -780,7 +787,7 @@ export function ParticipanteForm({
                 aoMudarDre={aoMudarDre}
                 eolDesabilitado={eolDesabilitado}
                 cpfDesabilitado={cpfDesabilitado}
-                identificacaoBloqueada={editando}
+                identificacaoBloqueada={identificacaoBloqueada}
                 cpfParticipanteDaInscricao={
                   editando ? inscricaoQuery.data?.cpf_participante : undefined
                 }
@@ -844,7 +851,7 @@ export function ParticipanteForm({
             >
               Cancelar
             </Button>
-            {editando ? null : (
+            {podeSalvarRascunho && (
               <Button
                 type="submit"
                 variant="outline"
