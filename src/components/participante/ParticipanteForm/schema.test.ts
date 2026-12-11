@@ -544,10 +544,39 @@ describe('ParticipanteForm schema', () => {
     )
   })
 
-  it('mantém a validação de idade fora do rascunho', () => {
+  it('rejeita idade acima da faixa permitida no rascunho', () => {
     const dataNascimento = `${new Date().getFullYear() - 16}-01-01`
     expect(
       formSchemaRascunho.safeParse({ ...vazio, dataNascimento }).success,
+    ).toBe(false)
+  })
+
+  it.each([
+    ['codigoEol', 'ESTUDANTE_DA_REDE', '123'],
+    ['cpf', 'ESTUDANTE_DA_REDE', '123'],
+    ['cpf', 'ESTUDANTE_EXTERNO', '11111111111'],
+    ['cpf_participante', 'ESTUDANTE_EXTERNO', '11111111111'],
+  ])('rejeita %s inválido no rascunho de %s', (campo, tipoEstudante, valor) => {
+    const resultado = formSchemaRascunho.safeParse({
+      ...vazio,
+      tipoEstudante,
+      [campo]: valor,
+    })
+
+    expect(resultado.error?.issues).toContainEqual(
+      expect.objectContaining({ path: [campo] }),
+    )
+  })
+
+  it('permite finalizar sem responsável pela retirada quando o estudante sai sozinho', () => {
+    expect(
+      formSchema.safeParse({
+        ...vazio,
+        ...externoProntoParaFinalizar,
+        tipoEscola: 'ESTADUAL',
+        podeIrEmboraSozinho: 'sim',
+        responsavelRetirada: '',
+      }).success,
     ).toBe(true)
   })
 

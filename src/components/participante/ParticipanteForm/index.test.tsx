@@ -617,7 +617,7 @@ describe('ParticipanteForm', () => {
     )
     await usuario.type(
       screen.getByRole('textbox', { name: /cpf do\(a\) responsável/i }),
-      '10987654321',
+      '52998224725',
     )
     await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
@@ -626,7 +626,7 @@ describe('ParticipanteForm', () => {
         expect.objectContaining({
           tipoEstudante: 'ESTUDANTE_EXTERNO',
           cpf_participante: '12345678909',
-          cpf: '10987654321',
+          cpf: '52998224725',
         }),
         expect.anything(),
       )
@@ -2683,7 +2683,7 @@ describe('ParticipanteForm', () => {
     )
   })
 
-  it('mantém o CPF do estudante externo editável e não acusa a própria inscrição', async () => {
+  it('libera a identificação no rascunho externo e não acusa a própria inscrição', async () => {
     const usuario = userEvent.setup()
     checarDuplicidadeInscricaoEstudanteExternoMock.mockResolvedValue({
       possui_inscricao: true,
@@ -2694,6 +2694,8 @@ describe('ParticipanteForm', () => {
       tipo_estudante_label: 'Estudante externo',
       codigo_eol: '',
       cpf_participante: '39200791085',
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
     })
 
     renderFormularioEdicao()
@@ -2703,6 +2705,10 @@ describe('ParticipanteForm', () => {
     })
     expect(cpf).toHaveValue('392.007.910-85')
     expect(cpf).not.toHaveAttribute('readonly')
+    expect(screen.getByRole('combobox', { name: /agrupamento/i })).toBeEnabled()
+    expect(
+      screen.getByRole('combobox', { name: /tipo de estudante/i }),
+    ).toBeEnabled()
     expect(
       checarDuplicidadeInscricaoEstudanteExternoMock,
     ).not.toHaveBeenCalled()
@@ -2719,6 +2725,60 @@ describe('ParticipanteForm', () => {
       expect(
         checarDuplicidadeInscricaoEstudanteExternoMock,
       ).toHaveBeenCalledWith('12345678909')
+    })
+  })
+
+  it('trava a identificação na edição externa completa', async () => {
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      tipo_estudante: 'ESTUDANTE_EXTERNO',
+      codigo_eol: '',
+      cpf_participante: '392.007.910-85',
+    })
+    renderFormularioEdicao()
+
+    const cpf = await screen.findByRole('textbox', {
+      name: /cpf do\(a\) participante/i,
+    })
+    expect(cpf).toHaveValue('392.007.910-85')
+    expect(cpf).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/agrupamento/i)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/tipo de estudante/i)).toHaveAttribute(
+      'readonly',
+    )
+    expect(screen.getByLabelText(/\be-mail\b/i)).not.toHaveAttribute('readonly')
+    expect(
+      screen.queryByRole('button', { name: /salvar rascunho/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('salva a edição do rascunho externo com e-mail em branco', async () => {
+    const usuario = userEvent.setup()
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      tipo_estudante: 'ESTUDANTE_EXTERNO',
+      codigo_eol: '',
+      cpf: '12345678909',
+      cpf_participante: '39200791085',
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
+    })
+    atualizarInscricaoMock.mockResolvedValueOnce({
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
+    })
+    renderFormularioEdicao()
+
+    await usuario.clear(await screen.findByLabelText(/\be-mail\b/i))
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+
+    await waitFor(() => {
+      expect(atualizarInscricaoMock).toHaveBeenCalledWith(
+        'inscricao-1',
+        expect.objectContaining({ email: '', cpf_participante: '39200791085' }),
+      )
     })
   })
 
