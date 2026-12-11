@@ -11,6 +11,7 @@ import { PERMISSOES } from '@/services/autenticacao'
 import { useLocation } from 'react-router-dom'
 import { GrupoMenu } from './GrupoMenu'
 import { IconeCartaoMenu } from './IconeCartaoMenu'
+import { rotaCorresponde } from './rotaCorresponde'
 
 const tituloMenu = (
   <h3 className="flex-1 font-heading text-sm leading-snug font-normal text-primary-foreground">
@@ -18,10 +19,21 @@ const tituloMenu = (
   </h3>
 )
 
-const ITENS_CADASTROS = [
+type ItemMenu = {
+  rotulo: string
+  caminho: string
+  caminhosAtivos?: readonly string[]
+  permissao: string
+}
+
+const ITENS_CADASTROS: readonly ItemMenu[] = [
   {
     rotulo: 'Cadastro de Edições',
     caminho: '/edicoes-programa',
+    caminhosAtivos: [
+      '/cadastrar-nova-edicao-programa',
+      '/editar-edicao-programa',
+    ],
     permissao: PERMISSOES.visualizarEdicoes,
   },
   {
@@ -32,22 +44,25 @@ const ITENS_CADASTROS = [
   {
     rotulo: 'Cadastro de Polos Parceiros',
     caminho: '/polos-parceiros',
+    caminhosAtivos: ['/cadastrar-polo-parceiro', '/editar-polo-parceiro'],
     permissao: PERMISSOES.visualizarPolos,
   },
   {
     rotulo: 'Cadastro de Servidores',
     caminho: '/servidores',
+    caminhosAtivos: ['/cadastrar-servidor'],
     permissao: PERMISSOES.visualizarUsuarios,
   },
-] as const
+]
 
-const ITENS_INSCRICOES = [
+const ITENS_INSCRICOES: readonly ItemMenu[] = [
   {
     rotulo: 'Inscrições de Participantes',
     caminho: '/inscricoes-participantes',
+    caminhosAtivos: ['/cadastrar-participante', '/editar-participante'],
     permissao: PERMISSOES.visualizarInscricoesParticipantes,
   },
-] as const
+]
 
 const MENU_TRANSITION_MS = 200
 
@@ -76,16 +91,15 @@ export function MenuLateral() {
   }, [menuAberto])
 
   useEffect(() => {
-    if (
-      ITENS_CADASTROS.some((item) => location.pathname.startsWith(item.caminho))
-    ) {
+    const itemCorrespondeARota = (item: ItemMenu) =>
+      [item.caminho, ...(item.caminhosAtivos ?? [])].some((caminho) =>
+        rotaCorresponde(location.pathname, caminho),
+      )
+
+    if (ITENS_CADASTROS.some(itemCorrespondeARota)) {
       setCadastrosExpandido(true)
     }
-    if (
-      ITENS_INSCRICOES.some((item) =>
-        location.pathname.startsWith(item.caminho),
-      )
-    ) {
+    if (ITENS_INSCRICOES.some(itemCorrespondeARota)) {
       setInscricoesExpandido(true)
     }
   }, [location.pathname])
