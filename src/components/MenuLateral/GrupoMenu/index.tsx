@@ -9,10 +9,12 @@ import {
 } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { Link } from 'react-router-dom'
+import { rotaCorresponde } from '../rotaCorresponde'
 
 type SubitemMenu = {
   rotulo: string
   caminho: string
+  caminhosAtivos?: readonly string[]
 }
 
 type GrupoMenuProps = {
@@ -68,7 +70,10 @@ export function GrupoMenu({
           className="m-0 flex list-none flex-col border-t border-border p-0"
         >
           {subitens.map((subitem) => {
-            const ativo = pathname.startsWith(subitem.caminho)
+            const ativo = [
+              subitem.caminho,
+              ...(subitem.caminhosAtivos ?? []),
+            ].some((caminho) => rotaCorresponde(pathname, caminho))
 
             return (
               <li key={subitem.caminho}>
