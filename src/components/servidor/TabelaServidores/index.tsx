@@ -93,11 +93,11 @@ const COLUNAS = [
     renderizar: (servidor) => <CopyEmail email={servidor.email} />,
   },
   {
-    id: 'cpf',
+    id: 'cpf_anonimizado',
     rotulo: 'CPF',
     ordenavel: false,
-    valorOrdenacao: (servidor) => servidor.cpf ?? '',
-    renderizar: (servidor) => servidor.cpf ?? '-',
+    valorOrdenacao: (servidor) => servidor.cpf_anonimizado ?? '',
+    renderizar: (servidor) => servidor.cpf_anonimizado ?? '-',
   },
   {
     id: 'perfis',
