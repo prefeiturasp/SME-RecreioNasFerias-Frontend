@@ -29,16 +29,23 @@ const telefone = z
 
 export const aceitouTermoLgpdBase = z.boolean()
 
-export const formSchemaRascunho = z.object({
-  grupo: z.string(),
-  tipoEstudante: z.string(),
+const campoObrigatorio = z.string().trim().min(1, 'Este campo é obrigatório.')
+
+const formSchemaBase = z.object({
+  grupo: campoObrigatorio,
+  tipoEstudante: campoObrigatorio,
   codigoEol: z.string(),
   cpf: z.string().regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
-  cpf_participante: z.string().regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
+  cpf_participante: z
+    .string()
+    .regex(/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})?$/, 'Informe um CPF válido.'),
   possuiInscricaoCpfParticipante: z.boolean(),
   possuiInscricaoEolParticipante: z.boolean(),
   nomeCompleto: z.string(),
-  dataNascimento: z.string(),
+  dataNascimento: z.string().refine((valor) => {
+    const idade = calcularIdadeDetalhada(valor)
+    return !idade || idade.anos < IDADE_MINIMA_INVALIDA
+  }, MENSAGEM_IDADE_FORA_DA_FAIXA),
   nomeResponsavel: z.string(),
   nomeSocialResponsavel: z.string(),
   cep: z.string(),
@@ -93,7 +100,7 @@ export const formSchemaRascunho = z.object({
   ),
 })
 
-type DadosFormulario = z.infer<typeof formSchemaRascunho>
+type DadosFormulario = z.infer<typeof formSchemaBase>
 type AdicionarCampoObrigatorio = (caminho: string, mensagem?: string) => void
 
 function validarEstudanteExterno(
@@ -106,9 +113,7 @@ function validarEstudanteExterno(
     adicionarCampoObrigatorio('cpf_participante', 'Informe um CPF válido.')
   }
 
-  if (!dados.cpf) {
-    adicionarCampoObrigatorio('cpf')
-  } else if (!validarCpf(dados.cpf)) {
+  if (dados.cpf && !validarCpf(dados.cpf)) {
     adicionarCampoObrigatorio('cpf', 'Informe um CPF válido.')
   }
 
@@ -119,25 +124,11 @@ function validarEstudanteExterno(
     )
   }
 
-  const camposObrigatoriosEstudanteExterno = [
-    'nomeCompleto',
-    'dataNascimento',
-    'cpf',
-    'nomeResponsavel',
-    'cep',
-    'logradouro',
-    'numero',
-    'bairro',
-    'cidade',
-  ] as const
-
-  for (const campo of camposObrigatoriosEstudanteExterno) {
-    if (!dados[campo]) adicionarCampoObrigatorio(campo)
-  }
-
   if (cpfsSaoIguais(dados.cpf, dados.cpf_participante)) {
     adicionarCampoObrigatorio('cpf', MENSAGEM_CPFS_IGUAIS)
   }
+
+  if (!dados.nomeCompleto.trim()) adicionarCampoObrigatorio('nomeCompleto')
 }
 
 function validarIdentificacao(
@@ -149,21 +140,33 @@ function validarIdentificacao(
     return
   }
 
+  if (dados.tipoEstudante !== TIPO_ESTUDANTE_REDE) return
+
   if (dados.possuiInscricaoEolParticipante) {
     adicionarCampoObrigatorio('codigoEol', MENSAGEM_INSCRICAO_EOL_EXISTENTE)
   }
 
   const codigoEolValido = /^\d{6,7}$/.test(dados.codigoEol)
+  if (dados.codigoEol && !codigoEolValido) {
+    adicionarCampoObrigatorio('codigoEol', 'Informe um código EOL válido.')
+    return
+  }
+
   const cpfValido = /^\d{11}$/.test(dados.cpf)
 
   if (!codigoEolValido && !cpfValido) {
     for (const caminho of ['codigoEol', 'cpf']) {
       adicionarCampoObrigatorio(caminho, 'Informe um CPF ou código EOL válido.')
     }
+  } else if (!dados.nomeCompleto.trim()) {
+    adicionarCampoObrigatorio(
+      codigoEolValido ? 'codigoEol' : 'cpf',
+      'Consulte o código EOL ou o CPF do responsável para localizar o participante.',
+    )
   }
 }
 
-function validarResponsavelPelaInscricao(
+function validarRespostaSobreResponsavelLegal(
   dados: DadosFormulario,
   adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
 ) {
@@ -184,10 +187,31 @@ function validarResponsavelPelaInscricao(
 
   if (!dados.responsavelLegalRealizaInscricao) {
     adicionarCampoObrigatorio('responsavelLegalRealizaInscricao')
-    return
+  }
+}
+
+function validarDadosDeQuemInscreve(
+  dados: DadosFormulario,
+  adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
+) {
+  if (dados.responsavelLegalRealizaInscricao !== 'nao') return
+
+  if (cpfsSaoIguais(dados.responsavelPelaInscricaoCpf, dados.cpf)) {
+    adicionarCampoObrigatorio(
+      'responsavelPelaInscricaoCpf',
+      'Você marcou "Não", mas informou o CPF do responsável legal. Informe o CPF de quem está realizando a inscrição.',
+    )
   }
 
-  if (dados.responsavelLegalRealizaInscricao !== 'nao') return
+  if (
+    dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO &&
+    cpfsSaoIguais(dados.responsavelPelaInscricaoCpf, dados.cpf_participante)
+  ) {
+    adicionarCampoObrigatorio(
+      'responsavelPelaInscricaoCpf',
+      'O CPF do responsável pela inscrição não pode ser igual ao CPF do participante.',
+    )
+  }
 
   if (!dados.responsavelPelaInscricaoNome.trim()) {
     adicionarCampoObrigatorio('responsavelPelaInscricaoNome')
@@ -203,41 +227,49 @@ function validarResponsavelPelaInscricao(
   }
 }
 
-const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
-  const adicionarCampoObrigatorio = (
-    caminho: string,
-    mensagem = 'Este campo é obrigatório.',
-  ) => {
+function criarAdicionadorDeErro(contexto: z.RefinementCtx) {
+  return (caminho: string, mensagem = 'Este campo é obrigatório.') => {
     contexto.addIssue({
       code: 'custom',
       path: [caminho],
       message: mensagem,
     })
   }
+}
 
-  const idade = calcularIdadeDetalhada(dados.dataNascimento)
-  if (idade && idade.anos >= IDADE_MINIMA_INVALIDA) {
-    adicionarCampoObrigatorio('dataNascimento', MENSAGEM_IDADE_FORA_DA_FAIXA)
+export const formSchemaRascunho = formSchemaBase.superRefine(
+  (dados, contexto) => {
+    const adicionarCampoObrigatorio = criarAdicionadorDeErro(contexto)
+    validarIdentificacao(dados, adicionarCampoObrigatorio)
+    validarDadosDeQuemInscreve(dados, adicionarCampoObrigatorio)
+  },
+)
+
+const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
+  const adicionarCampoObrigatorio = criarAdicionadorDeErro(contexto)
+  if (dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO) {
+    const camposObrigatoriosEstudanteExterno = [
+      'dataNascimento',
+      'cpf',
+      'nomeResponsavel',
+      'cep',
+      'logradouro',
+      'numero',
+      'bairro',
+      'cidade',
+    ] as const
+
+    for (const campo of camposObrigatoriosEstudanteExterno) {
+      if (!dados[campo]) adicionarCampoObrigatorio(campo)
+    }
   }
-
-  validarIdentificacao(dados, adicionarCampoObrigatorio)
-  validarResponsavelPelaInscricao(dados, adicionarCampoObrigatorio)
+  validarRespostaSobreResponsavelLegal(dados, adicionarCampoObrigatorio)
 
   const exigeRespostasDoGrupo =
     dados.tipoEstudante === TIPO_ESTUDANTE_REDE ||
     dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO
 
   const camposObrigatorios = [
-    {
-      condicao: !dados.grupo,
-      preenchido: Boolean(dados.grupo.trim()),
-      caminho: 'grupo',
-    },
-    {
-      condicao: !dados.tipoEstudante,
-      preenchido: Boolean(dados.tipoEstudante.trim()),
-      caminho: 'tipoEstudante',
-    },
     {
       condicao: !dados.telefone1,
       preenchido: Boolean(dados.telefone1.trim()),
@@ -338,7 +370,7 @@ const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
       caminho: 'podeIrEmboraSozinho',
     },
     {
-      condicao: exigeRespostasDoGrupo,
+      condicao: exigeRespostasDoGrupo && dados.podeIrEmboraSozinho !== 'sim',
       preenchido: Boolean(dados.responsavelRetirada.trim()),
       caminho: 'responsavelRetirada',
     },

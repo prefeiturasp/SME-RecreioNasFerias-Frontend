@@ -244,10 +244,16 @@ export function ParticipanteForm({
     () => choicesQuery.data?.grupo_inscricao ?? [],
     [choicesQuery.data?.grupo_inscricao],
   )
-  const tipoTravado = useMemo(
-    () => editando || grupoExigeEstudanteDaRede(grupo),
-    [editando, grupo],
-  )
+  const editandoRascunho = inscricaoQuery.data?.status === 'RASCUNHO'
+  const editandoRascunhoExterno =
+    editandoRascunho &&
+    inscricaoQuery.data?.tipo_estudante === TIPO_ESTUDANTE_EXTERNO
+  const identificacaoBloqueada =
+    editando &&
+    (!editandoRascunho ||
+      inscricaoQuery.data?.tipo_estudante === TIPO_ESTUDANTE_REDE)
+  const tipoTravado = identificacaoBloqueada || grupoExigeEstudanteDaRede(grupo)
+  const podeSalvarRascunho = !editando || editandoRascunho
   const aguardandoEdicao = useMemo(
     () =>
       editando &&
@@ -261,9 +267,19 @@ export function ParticipanteForm({
   )
 
   function aoMudarGrupo(valor: string) {
+    const exigeEstudanteDaRede = grupoExigeEstudanteDaRede(valor)
+    if (editandoRascunhoExterno && !exigeEstudanteDaRede) return
+
+    if (
+      exigeEstudanteDaRede &&
+      tipoEstudante !== TIPO_ESTUDANTE_REDE &&
+      form.getValues('nomeCompleto')
+    ) {
+      limparCamposDoParticipante()
+    }
     form.setValue(
       'tipoEstudante',
-      grupoExigeEstudanteDaRede(valor) ? TIPO_ESTUDANTE_REDE : '',
+      exigeEstudanteDaRede ? TIPO_ESTUDANTE_REDE : '',
     )
   }
 
@@ -293,7 +309,7 @@ export function ParticipanteForm({
       responsavelLegalRealizaInscricao,
       responsavelPelaInscricaoNome,
       responsavelPelaInscricaoCpf,
-      aceitouTermoLgpd: false,
+      aceitouTermoLgpd: form.getValues('aceitouTermoLgpd'),
     })
     setOrigemConsulta(null)
     setCodigoEolConsulta(undefined)
@@ -506,9 +522,18 @@ export function ParticipanteForm({
     if (!inscricaoQuery.data || choicesQuery.isPending) return
     if (uuidAplicado === inscricaoQuery.data.uuid) return
 
-    form.reset(
-      valoresFormularioDaInscricao(inscricaoQuery.data, choicesQuery.data),
+    const dados = valoresFormularioDaInscricao(
+      inscricaoQuery.data,
+      choicesQuery.data,
     )
+    form.reset(dados)
+    const participanteDaRede =
+      dados.tipoEstudante === TIPO_ESTUDANTE_REDE &&
+      dados.nomeCompleto.trim()
+        ? dados
+        : null
+    setCodigoEolSincronizado(participanteDaRede?.codigoEol || null)
+    setCpfSincronizado(participanteDaRede?.cpf || null)
     setUuidAplicado(inscricaoQuery.data.uuid)
   }, [
     choicesQuery.data,
@@ -683,12 +708,24 @@ export function ParticipanteForm({
 
   function definirSchemaEnvio(acao: AcaoEnvio) {
     schemaEnvio.current =
-      !inscricaoId && acao === 'rascunho' ? formSchemaRascunho : formSchema
+      podeSalvarRascunho && acao === 'rascunho'
+        ? formSchemaRascunho
+        : formSchema
   }
 
   function validarESalvar(acao: AcaoEnvio) {
     definirSchemaEnvio(acao)
-    void form.handleSubmit(salvar, expandirSecoesComErros)()
+    void form.handleSubmit(salvar, (erros) => {
+      expandirSecoesComErros(erros)
+      if (!editando || acao !== 'rascunho') return
+
+      showToast({
+        id: 'rascunho-invalido',
+        title: 'Não foi possível salvar o rascunho',
+        description: 'Revise os campos indicados no formulário.',
+        variant: 'destructive',
+      })
+    })()
   }
 
   async function validarAntesDeAbrirModal(acao: AcaoEnvio) {
@@ -780,7 +817,7 @@ export function ParticipanteForm({
                 aoMudarDre={aoMudarDre}
                 eolDesabilitado={eolDesabilitado}
                 cpfDesabilitado={cpfDesabilitado}
-                identificacaoBloqueada={editando}
+                identificacaoBloqueada={identificacaoBloqueada}
                 cpfParticipanteDaInscricao={
                   editando ? inscricaoQuery.data?.cpf_participante : undefined
                 }
@@ -844,7 +881,7 @@ export function ParticipanteForm({
             >
               Cancelar
             </Button>
-            {editando ? null : (
+            {podeSalvarRascunho && (
               <Button
                 type="submit"
                 variant="outline"

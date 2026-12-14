@@ -238,6 +238,7 @@ export function InformacoesBasicas({
               control={control}
               setValue={setValue}
               cpfDaInscricao={cpfParticipanteDaInscricao}
+              readOnly={identificacaoBloqueada}
             />
           )}
 

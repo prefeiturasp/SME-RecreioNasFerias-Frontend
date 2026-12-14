@@ -36,17 +36,19 @@ type CPFParticipanteEstudanteExternoProps =
   InformacoesBasicasEstudanteExternoProps & {
     setValue: UseFormSetValue<FormValues>
     cpfDaInscricao?: string
+    readOnly?: boolean
   }
 
 export const CPFParticipanteEstudanteExterno = ({
   control,
   setValue,
   cpfDaInscricao,
+  readOnly = false,
 }: Readonly<CPFParticipanteEstudanteExternoProps>) => {
   const cpf = useWatch({ control, name: 'cpf_participante' })
   const consultaHabilitada = useMemo(
-    () => cpfDaInscricao === undefined || cpf !== cpfDaInscricao,
-    [cpf, cpfDaInscricao],
+    () => !readOnly && (cpfDaInscricao === undefined || cpf !== cpfDaInscricao),
+    [cpf, cpfDaInscricao, readOnly],
   )
   const consultaDuplicidade = useGetDuplicidadeCPFInscricaoExterna(
     cpf,
@@ -76,6 +78,7 @@ export const CPFParticipanteEstudanteExterno = ({
     <FormFieldEol
       control={control}
       name="cpf_participante"
+      readOnly={readOnly}
       onChange={(valor) => {
         setValue('possuiInscricaoCpfParticipante', false, {
           shouldValidate: false,
@@ -165,22 +168,34 @@ export const CPFResponsavelEstudanteExterno = ({
   control,
 }: Readonly<InformacoesBasicasEstudanteExternoProps>) => {
   const { dismissToast, showToast } = useToast()
-  const [cpf, cpfParticipante] = useWatch({
-    control,
-    name: ['cpf', 'cpf_participante'],
-  })
+  const [cpf, cpfParticipante, cpfDeQuemInscreve, responsavelLegalInscreve] =
+    useWatch({
+      control,
+      name: [
+        'cpf',
+        'cpf_participante',
+        'responsavelPelaInscricaoCpf',
+        'responsavelLegalRealizaInscricao',
+      ],
+    })
   const cpfsIguais = cpfsSaoIguais(cpf, cpfParticipante)
+  const cpfDeQuemInscreveRepetido =
+    responsavelLegalInscreve === 'nao' &&
+    (cpfsSaoIguais(cpfDeQuemInscreve, cpf) ||
+      cpfsSaoIguais(cpfDeQuemInscreve, cpfParticipante))
 
   useEffect(() => {
-    if (!cpfsIguais) return
+    if (!cpfsIguais && !cpfDeQuemInscreveRepetido) return
 
     showToast({
       id: 'cpfs-iguais',
       variant: 'destructive',
-      description: MENSAGEM_CPFS_IGUAIS,
+      description: cpfDeQuemInscreveRepetido
+        ? 'O CPF de quem inscreve deve ser diferente do CPF do participante e do responsável legal.'
+        : MENSAGEM_CPFS_IGUAIS,
     })
     return () => dismissToast('cpfs-iguais')
-  }, [cpfsIguais, dismissToast, showToast])
+  }, [cpfsIguais, cpfDeQuemInscreveRepetido, dismissToast, showToast])
 
   return (
     <FormFieldEol
