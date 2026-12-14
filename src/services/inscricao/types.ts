@@ -53,6 +53,10 @@ export type DadosCadastroInscricao = {
   responsavelRetirada: string
   autorizaUsoPiscina: '' | 'sim' | 'nao'
   tipoEscola: '' | 'ESTADUAL' | 'PARTICULAR'
+  responsavelLegalRealizaInscricao: '' | 'sim' | 'nao'
+  responsavelPelaInscricaoNome: string
+  responsavelPelaInscricaoCpf: string
+  aceitouTermoLgpd: boolean
 }
 
 export type Inscricao = {
@@ -107,6 +111,7 @@ export type Inscricao = {
   pode_ir_embora_sozinho: boolean | null
   responsavel_retirada: string
   autoriza_uso_piscina: boolean | null
+  aceitou_termo_lgpd: boolean
 }
 
 export type FiltrosIncricoesParticipantes = {
@@ -183,6 +188,9 @@ export type InscricaoDetalhe = Omit<Inscricao, 'polo' | 'edicao'> & {
   polo: PoloResumoInscricao | null
   edicao: EdicaoResumoInscricao | null
   idade_detalhada: string | null
+  responsavel_legal_realiza_inscricao: boolean | null
+  responsavel_pela_inscricao_nome: string
+  responsavel_pela_inscricao_cpf: string
 }
 
 export type ParticipanteEol = {

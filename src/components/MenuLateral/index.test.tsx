@@ -80,6 +80,15 @@ function renderMenuLateral(initialPath = '/inicio') {
               </>
             }
           />
+          <Route
+            path="*"
+            element={
+              <>
+                <MenuLateral />
+                <div>Página de subrota</div>
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </ProvedorEstadoMenuLateral>,
@@ -262,6 +271,25 @@ describe('MenuLateral', () => {
     expect(
       screen.getByRole('link', { name: /inscrições de participantes/i }),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['/cadastrar-nova-edicao-programa', /cadastro de edições/i],
+    ['/editar-edicao-programa/123', /cadastro de edições/i],
+    ['/cadastrar-polo-parceiro', /cadastro de polos parceiros/i],
+    ['/editar-polo-parceiro/123', /cadastro de polos parceiros/i],
+    ['/cadastrar-servidor', /cadastro de servidores/i],
+    ['/cadastrar-participante', /inscrições de participantes/i],
+    ['/editar-participante/123', /inscrições de participantes/i],
+  ])('mantém %s destacado no item correspondente', async (pathname, rotulo) => {
+    const usuario = userEvent.setup()
+    renderMenuLateral(pathname)
+    await abrirMenuCompleto(usuario)
+
+    expect(screen.getByRole('link', { name: rotulo })).toHaveClass(
+      'bg-surface-muted',
+      'text-brand-dark',
+    )
   })
 
   it('alterna a expansão de Inscrições ao clicar no cabeçalho', async () => {

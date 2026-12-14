@@ -14,6 +14,9 @@ type ModalProps = {
   children: ReactNode
   acoes?: ReactNode
   exibirBotaoFechar?: boolean
+  className?: string
+  tituloClassName?: string
+  fecharAoClicarFora?: boolean
   onOpenChange: (aberto: boolean) => void
 }
 
@@ -23,13 +26,22 @@ export function Modal({
   children,
   acoes,
   exibirBotaoFechar = false,
+  className,
+  tituloClassName,
+  fecharAoClicarFora = true,
   onOpenChange,
 }: Readonly<ModalProps>) {
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={exibirBotaoFechar}>
+      <DialogContent
+        showCloseButton={exibirBotaoFechar}
+        className={className}
+        onInteractOutside={
+          fecharAoClicarFora ? undefined : (evento) => evento.preventDefault()
+        }
+      >
         <DialogHeader>
-          <DialogTitle>{titulo}</DialogTitle>
+          <DialogTitle className={tituloClassName}>{titulo}</DialogTitle>
           {typeof children === 'string' ? (
             <DialogDescription>{children}</DialogDescription>
           ) : (

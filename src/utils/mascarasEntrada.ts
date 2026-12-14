@@ -24,6 +24,11 @@ export function validarCpf(cpf: string): boolean {
   return true
 }
 
+export function cpfsSaoIguais(cpf: string, outroCpf: string): boolean {
+  const digitosCpf = extrairDigitos(cpf)
+  return digitosCpf.length === 11 && digitosCpf === extrairDigitos(outroCpf)
+}
+
 export function aplicarMascaraData(valor: string): string {
   const digitos = extrairDigitos(valor).slice(0, 8)
   if (digitos.length <= 2) return digitos

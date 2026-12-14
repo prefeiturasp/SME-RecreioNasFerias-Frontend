@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input'
 import { useGetDuplicidadeCPFInscricaoExterna } from '@/hooks/useGetDuplicidadeCPFInscricaoExterna'
 import {
   aplicarMascaraCpf,
-  aplicarMascaraData,
+  cpfsSaoIguais,
   validarCpf,
 } from '@/utils/mascarasEntrada'
 import { calcularIdadeDetalhada } from '@/utils/calcularIdadeDetalhada'
@@ -15,14 +15,18 @@ import {
   type Control,
   type UseFormSetValue,
 } from 'react-hook-form'
-import { formatarDataBr } from '@/lib/formatarPeriodo'
 import {
   IDADE_MINIMA_INVALIDA,
   MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
+  MENSAGEM_CPFS_IGUAIS,
   MENSAGEM_IDADE_FORA_DA_FAIXA,
 } from '../../constantes'
 import { useToast } from '@/hooks/useToast'
 import type { FormValues } from '../../schema'
+import {
+  formataDataParaExibicao,
+  formataDataParaValorDoFormulario,
+} from '@/utils/formataDataNascimentoEstudanteExterno'
 
 type InformacoesBasicasEstudanteExternoProps = {
   control: Control<FormValues>
@@ -32,17 +36,19 @@ type CPFParticipanteEstudanteExternoProps =
   InformacoesBasicasEstudanteExternoProps & {
     setValue: UseFormSetValue<FormValues>
     cpfDaInscricao?: string
+    readOnly?: boolean
   }
 
 export const CPFParticipanteEstudanteExterno = ({
   control,
   setValue,
   cpfDaInscricao,
+  readOnly = false,
 }: Readonly<CPFParticipanteEstudanteExternoProps>) => {
   const cpf = useWatch({ control, name: 'cpf_participante' })
   const consultaHabilitada = useMemo(
-    () => cpfDaInscricao === undefined || cpf !== cpfDaInscricao,
-    [cpf, cpfDaInscricao],
+    () => !readOnly && (cpfDaInscricao === undefined || cpf !== cpfDaInscricao),
+    [cpf, cpfDaInscricao, readOnly],
   )
   const consultaDuplicidade = useGetDuplicidadeCPFInscricaoExterna(
     cpf,
@@ -72,6 +78,7 @@ export const CPFParticipanteEstudanteExterno = ({
     <FormFieldEol
       control={control}
       name="cpf_participante"
+      readOnly={readOnly}
       onChange={(valor) => {
         setValue('possuiInscricaoCpfParticipante', false, {
           shouldValidate: false,
@@ -131,9 +138,11 @@ export const DataNascimentoEstudanteExterno = ({
             maxLength={10}
             placeholder="DD/MM/AAAA"
             className="h-10 rounded-sm border-input-border-muted"
-            value={paraExibicao(field.value)}
+            value={formataDataParaExibicao(field.value)}
             onChange={(evento) => {
-              const valor = paraValorDoFormulario(evento.target.value)
+              const valor = formataDataParaValorDoFormulario(
+                evento.target.value,
+              )
               field.onChange(valor)
 
               const idade = calcularIdadeDetalhada(valor)
@@ -155,32 +164,38 @@ export const DataNascimentoEstudanteExterno = ({
   )
 }
 
-// O formulário guarda AAAA-MM-DD quando a data está completa e válida;
-// enquanto o usuário digita, guarda o texto mascarado parcial.
-function paraExibicao(valor: string): string {
-  return /^\d{4}-\d{2}-\d{2}/.test(valor) ? formatarDataBr(valor) : valor
-}
-
-function paraValorDoFormulario(texto: string): string {
-  const mascarado = aplicarMascaraData(texto)
-  if (mascarado.length < 10) return mascarado
-
-  const [dia, mes, ano] = mascarado.split('/').map(Number)
-  const data = new Date(ano, mes - 1, dia)
-  const valida =
-    ano >= 1000 &&
-    data.getFullYear() === ano &&
-    data.getMonth() === mes - 1 &&
-    data.getDate() === dia
-  if (!valida) return mascarado
-
-  return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
-}
-
 export const CPFResponsavelEstudanteExterno = ({
   control,
 }: Readonly<InformacoesBasicasEstudanteExternoProps>) => {
   const { dismissToast, showToast } = useToast()
+  const [cpf, cpfParticipante, cpfDeQuemInscreve, responsavelLegalInscreve] =
+    useWatch({
+      control,
+      name: [
+        'cpf',
+        'cpf_participante',
+        'responsavelPelaInscricaoCpf',
+        'responsavelLegalRealizaInscricao',
+      ],
+    })
+  const cpfsIguais = cpfsSaoIguais(cpf, cpfParticipante)
+  const cpfDeQuemInscreveRepetido =
+    responsavelLegalInscreve === 'nao' &&
+    (cpfsSaoIguais(cpfDeQuemInscreve, cpf) ||
+      cpfsSaoIguais(cpfDeQuemInscreve, cpfParticipante))
+
+  useEffect(() => {
+    if (!cpfsIguais && !cpfDeQuemInscreveRepetido) return
+
+    showToast({
+      id: 'cpfs-iguais',
+      variant: 'destructive',
+      description: cpfDeQuemInscreveRepetido
+        ? 'O CPF de quem inscreve deve ser diferente do CPF do participante e do responsável legal.'
+        : MENSAGEM_CPFS_IGUAIS,
+    })
+    return () => dismissToast('cpfs-iguais')
+  }, [cpfsIguais, cpfDeQuemInscreveRepetido, dismissToast, showToast])
 
   return (
     <FormFieldEol
@@ -189,9 +204,10 @@ export const CPFResponsavelEstudanteExterno = ({
       label={
         <>
           <span className="text-destructive">*</span> CPF do(a) responsável
+          legal
         </>
       }
-      placeholder="Digite o CPF do(a) responsável"
+      placeholder="Digite o CPF do(a) responsável legal"
       maxLength={11}
       maxLengthExibicao={14}
       formatarExibicao={aplicarMascaraCpf}

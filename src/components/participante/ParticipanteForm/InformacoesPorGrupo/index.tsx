@@ -25,9 +25,9 @@ export function InformacoesPorGrupo({
   idadeDetalhada,
   dataNascimentoInicial,
 }: Readonly<InformacoesPorGrupoProps>) {
-  const [dataNascimento, nomeTurma, ano] = useWatch({
+  const [dataNascimento, nomeTurma, ano, podeIrEmboraSozinho] = useWatch({
     control,
-    name: ['dataNascimento', 'nomeTurma', 'ano'],
+    name: ['dataNascimento', 'nomeTurma', 'ano', 'podeIrEmboraSozinho'],
   })
   const estudanteExterno = tipoEstudante === TIPO_ESTUDANTE_EXTERNO
   const exibeIdadeDaApi = useMemo(
@@ -220,8 +220,10 @@ export function InformacoesPorGrupo({
           name="responsavelRetirada"
           label={
             <>
-              <span className="text-destructive">*</span> Responsável por
-              retirar na saída
+              {podeIrEmboraSozinho !== 'sim' && (
+                <span className="text-destructive">* </span>
+              )}
+              Responsável por retirar na saída
             </>
           }
           placeholder="Informe o responsável por retirar na saída"

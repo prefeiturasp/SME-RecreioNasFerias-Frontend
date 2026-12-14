@@ -20,6 +20,7 @@ export type ServidorApi = {
   unidade_lotacao: string
   email: string
   cpf: string
+  cpf_anonimizado: string
   cargo: {
     uuid: string
     codigo_cargo: string

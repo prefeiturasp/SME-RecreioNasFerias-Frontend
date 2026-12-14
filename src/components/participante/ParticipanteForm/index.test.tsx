@@ -18,7 +18,9 @@ import type {
 } from '@/services/inscricao/types'
 import {
   MENSAGEM_DUPLICIDADE_CPF_PARTICIPANTE,
+  MENSAGEM_CPFS_IGUAIS,
   MENSAGEM_INSCRICAO_EOL_EXISTENTE,
+  MENSAGEM_RESPONSAVEL_LEGAL_OBRIGATORIO,
   TIPO_ESTUDANTE_EXTERNO,
   TIPO_ESTUDANTE_REDE,
 } from './constantes'
@@ -226,6 +228,10 @@ const inscricaoDetalheExemplo: InscricaoDetalhe = {
   responsavel_retirada: 'Maria Fernanda Santos',
   autoriza_uso_piscina: true,
   idade_detalhada: '7 anos, 0 meses e 0 dias',
+  responsavel_legal_realiza_inscricao: true,
+  responsavel_pela_inscricao_nome: '',
+  responsavel_pela_inscricao_cpf: '',
+  aceitou_termo_lgpd: true,
 }
 
 function renderFormulario() {
@@ -298,6 +304,70 @@ async function liberarInformacoesSaude(
   await escolherGrupo(usuario, 'Berçário I')
 }
 
+function painelSaude() {
+  const botao = screen.getByRole('button', { name: /informações de saúde/i })
+  const colapsavel = botao.closest('[data-slot="collapsible"]')
+  if (!(colapsavel instanceof HTMLElement)) {
+    throw new Error('Seção de informações de saúde não encontrada')
+  }
+  return within(colapsavel)
+}
+
+async function enviarCadastroComDeclaracao(
+  usuario: ReturnType<typeof userEvent.setup>,
+  acao: 'rascunho' | 'finalizar',
+) {
+  const nomeAcao =
+    acao === 'rascunho' ? /salvar rascunho/i : /^finalizar inscrição$/i
+  await usuario.click(screen.getByRole('button', { name: nomeAcao }))
+
+  const dialogo = await screen.findByRole('dialog')
+  await usuario.click(
+    within(dialogo).getByRole('checkbox', {
+      name: /li e estou ciente da declaração acima/i,
+    }),
+  )
+  await usuario.click(within(dialogo).getByRole('button', { name: nomeAcao }))
+}
+
+async function localizarParticipantePorEol(
+  usuario: ReturnType<typeof userEvent.setup>,
+) {
+  obterParticipanteEolMock.mockResolvedValue({
+    ...participanteEolVazio,
+    codigo_eol: '1234567',
+    nome_participante: 'Ana Souza',
+    data_nascimento: '2018-05-16',
+  })
+  await usuario.type(
+    screen.getByRole('textbox', { name: /código eol/i }),
+    '1234567',
+  )
+  await usuario.click(
+    screen.getByRole('button', { name: /consultar código eol/i }),
+  )
+  await waitFor(() => {
+    expect(
+      screen.getByLabelText(/nome completo do\(a\) participante/i),
+    ).toHaveValue('Ana Souza')
+  })
+}
+
+async function preencherIdentificacaoExterna(
+  usuario: ReturnType<typeof userEvent.setup>,
+) {
+  await usuario.type(
+    screen.getByRole('textbox', { name: /cpf do\(a\) participante/i }),
+    '12345678909',
+  )
+  await usuario.type(
+    screen.getByRole('textbox', {
+      name: /nome completo do\(a\) participante/i,
+    }),
+    'Ana Souza',
+  )
+}
+
 async function responderPerguntasSaudeComoNao(
   usuario: ReturnType<typeof userEvent.setup>,
 ): Promise<void> {
@@ -309,9 +379,19 @@ async function responderPerguntasSaudeComoNao(
     await usuario.click(secaoSaude)
   }
 
+  const respostasNao = painelSaude().getAllByRole('radio', { name: 'Não' })
   for (let indice = 0; indice < 5; indice += 1) {
-    await usuario.click(screen.getAllByRole('radio', { name: 'Não' })[indice])
+    await usuario.click(respostasNao[indice])
   }
+}
+
+async function confirmarResponsavelLegal(
+  usuario: ReturnType<typeof userEvent.setup>,
+) {
+  const pergunta = screen.getByRole('radiogroup', {
+    name: /quem está realizando a inscrição é o responsável legal/i,
+  })
+  await usuario.click(within(pergunta).getByRole('radio', { name: 'Sim' }))
 }
 
 function nascimentoComUmAno() {
@@ -478,6 +558,67 @@ describe('ParticipanteForm', () => {
         screen.getByRole('button', { name: /informações de saúde/i }),
       ).toHaveAttribute('aria-expanded', 'true')
     })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('bloqueia o rascunho em branco antes de abrir o termo', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+
+    expect(
+      await screen.findByText('Este campo é obrigatório.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+  })
+
+  it('exibe no modal a ação escolhida e só envia após a ciência', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await liberarInformacoesSaude(usuario)
+    await localizarParticipantePorEol(usuario)
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+    const dialogo = await screen.findByRole('dialog')
+    const botaoAcao = within(dialogo).getByRole('button', {
+      name: /salvar rascunho/i,
+    })
+    const checkbox = within(dialogo).getByRole('checkbox', {
+      name: /li e estou ciente da declaração acima/i,
+    })
+    expect(botaoAcao).toBeEnabled()
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+
+    await usuario.click(botaoAcao)
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+      'Este campo é obrigatório.',
+    )
+    expect(checkbox).toHaveAttribute('aria-invalid', 'true')
+
+    await usuario.click(checkbox)
+    expect(within(dialogo).queryByRole('alert')).not.toBeInTheDocument()
+    expect(checkbox).toHaveAttribute('aria-invalid', 'false')
+
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: /cancelar/i }),
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: /^finalizar inscrição$/i }),
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(
+        screen.getAllByText('Este campo é obrigatório.').length,
+      ).toBeGreaterThan(0)
+    })
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
   })
 
   it('avisa e impede finalizar com idade igual ou superior a 15 anos', async () => {
@@ -520,29 +661,20 @@ describe('ParticipanteForm', () => {
     const usuario = userEvent.setup()
     renderFormulario()
 
-    await escolherGrupo(usuario, ROTULO_QUATRO_A_14)
-    await usuario.click(screen.getByLabelText(/tipo de estudante/i))
-    await usuario.click(
-      screen.getByRole('option', { name: ROTULO_ESTUDANTE_EXTERNO }),
-    )
-    await usuario.type(
-      screen.getByRole('textbox', { name: /cpf do\(a\) participante/i }),
-      '12345678909',
-    )
+    await escolherEstudanteExterno(usuario)
+    await preencherIdentificacaoExterna(usuario)
     await usuario.type(
       screen.getByRole('textbox', { name: /cpf do\(a\) responsável/i }),
-      '10987654321',
+      '52998224725',
     )
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
         expect.objectContaining({
           tipoEstudante: 'ESTUDANTE_EXTERNO',
           cpf_participante: '12345678909',
-          cpf: '10987654321',
+          cpf: '52998224725',
         }),
         expect.anything(),
       )
@@ -618,8 +750,37 @@ describe('ParticipanteForm', () => {
     expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
   })
 
+  it('avisa ao digitar o mesmo CPF e bloqueia a conclusão fora da rede', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherEstudanteExterno(usuario)
+    await usuario.type(
+      screen.getByRole('textbox', { name: /cpf do\(a\) participante/i }),
+      '12345678909',
+    )
+    await usuario.type(
+      screen.getByRole('textbox', { name: /cpf do\(a\) responsável/i }),
+      '12345678909',
+    )
+
+    expect(showToastMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: MENSAGEM_CPFS_IGUAIS,
+        variant: 'destructive',
+      }),
+    )
+
+    await usuario.click(
+      screen.getByRole('button', { name: /^finalizar inscrição$/i }),
+    )
+    expect(await screen.findByText(MENSAGEM_CPFS_IGUAIS)).toBeInTheDocument()
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+  })
+
   it('envia CPF do participante vazio para estudante da rede', async () => {
     const usuario = userEvent.setup()
+    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
     renderFormulario()
 
     await escolherGrupo(usuario, ROTULO_QUATRO_A_14)
@@ -635,10 +796,19 @@ describe('ParticipanteForm', () => {
       screen.getByRole('textbox', { name: /cpf do\(a\) responsável/i }),
       '10987654321',
     )
+    const nome = screen.getByLabelText(/nome completo do\(a\) participante/i)
+    await usuario.type(nome, 'Ana Souza')
     await escolherGrupo(usuario, 'Berçário I')
+    expect(nome).toHaveValue('')
     await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
+      screen.getByRole('button', { name: /consultar cpf do responsável/i }),
     )
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText(/nome completo do\(a\) participante/i),
+      ).toHaveValue(participanteEolExemplo.nome_participante)
+    })
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -689,7 +859,7 @@ describe('ParticipanteForm', () => {
       'opacity-50',
     )
 
-    await usuario.click(screen.getAllByRole('radio', { name: 'Sim' })[0])
+    await usuario.click(painelSaude().getAllByRole('radio', { name: 'Sim' })[0])
     expect(campoQual).toBeEnabled()
     expect(campoQual).toHaveClass('placeholder:text-muted-foreground')
     expect(camposQual[1]).toHaveClass('placeholder:text-muted-foreground')
@@ -697,7 +867,7 @@ describe('ParticipanteForm', () => {
       'opacity-50',
     )
 
-    await usuario.click(screen.getAllByRole('radio', { name: 'Não' })[0])
+    await usuario.click(painelSaude().getAllByRole('radio', { name: 'Não' })[0])
     expect(campoQual).toBeDisabled()
     expect(campoQual.closest('[data-slot="combobox-chips"]')).toHaveClass(
       'opacity-50',
@@ -721,7 +891,7 @@ describe('ParticipanteForm', () => {
     expect(campoMedicacao).toHaveClass('min-h-10')
     expect(campoMedicacao).toHaveAttribute('readonly')
 
-    await usuario.click(screen.getAllByRole('radio', { name: 'Sim' })[2])
+    await usuario.click(painelSaude().getAllByRole('radio', { name: 'Sim' })[2])
     expect(campoMedicacao).not.toHaveAttribute('readonly')
     Object.defineProperty(campoMedicacao, 'scrollHeight', {
       configurable: true,
@@ -730,7 +900,7 @@ describe('ParticipanteForm', () => {
     await usuario.type(campoMedicacao, 'texto que ocupa mais de uma linha')
     expect(campoMedicacao).toHaveStyle({ height: '60px' })
 
-    await usuario.click(screen.getAllByRole('radio', { name: 'Não' })[2])
+    await usuario.click(painelSaude().getAllByRole('radio', { name: 'Não' })[2])
     expect(campoMedicacao).toHaveValue('')
     expect(campoMedicacao).not.toHaveStyle({ height: '60px' })
   })
@@ -743,7 +913,7 @@ describe('ParticipanteForm', () => {
       screen.getByRole('button', { name: /informações de saúde/i }),
     )
 
-    await usuario.click(screen.getAllByRole('radio', { name: 'Sim' })[0])
+    await usuario.click(painelSaude().getAllByRole('radio', { name: 'Sim' })[0])
     const seletorDeficiencia = screen.getAllByRole('combobox', {
       name: /qual/i,
     })[0]
@@ -765,8 +935,8 @@ describe('ParticipanteForm', () => {
       screen.getByRole('button', { name: /informações de saúde/i }),
     )
 
-    const respostasSim = screen.getAllByRole('radio', { name: 'Sim' })
-    const respostasNao = screen.getAllByRole('radio', { name: 'Não' })
+    const respostasSim = painelSaude().getAllByRole('radio', { name: 'Sim' })
+    const respostasNao = painelSaude().getAllByRole('radio', { name: 'Não' })
     const seletoresQual = screen.getAllByRole('combobox', { name: /qual/i })
 
     await usuario.click(respostasSim[0])
@@ -1294,9 +1464,11 @@ describe('ParticipanteForm', () => {
 
     obterParticipanteCpfMock.mockClear()
     await responderInformacoesPorGrupo(usuario)
+    await confirmarResponsavelLegal(usuario)
     await usuario.click(
       screen.getByRole('button', { name: /^finalizar inscrição$/i }),
     )
+    await enviarCadastroComDeclaracao(usuario, 'finalizar')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -1782,25 +1954,73 @@ describe('ParticipanteForm', () => {
     ).not.toBeInTheDocument()
   }, 30_000)
 
+  it.each([
+    [
+      'EOL',
+      /código eol/i,
+      '1234567',
+      /consultar código eol/i,
+      obterParticipanteEolMock,
+    ],
+    [
+      'CPF',
+      /cpf do responsável/i,
+      '12345678909',
+      /consultar cpf do responsável/i,
+      obterParticipanteCpfMock,
+    ],
+  ] as const)(
+    'bloqueia rascunho quando a consulta por %s falha',
+    async (_, campo, valor, botao, consultar) => {
+      const usuario = userEvent.setup()
+      consultar.mockRejectedValueOnce({
+        response: { data: { detalhe: 'Participante não encontrado.' } },
+      })
+      renderFormulario()
+
+      await escolherGrupo(usuario, 'Berçário I')
+      await usuario.type(screen.getByRole('textbox', { name: campo }), valor)
+      await usuario.click(screen.getByRole('button', { name: botao }))
+      await waitFor(() => {
+        expect(showToastMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            description: 'Participante não encontrado.',
+          }),
+        )
+      })
+      await usuario.click(
+        screen.getByRole('button', { name: /salvar rascunho/i }),
+      )
+
+      expect(
+        await screen.findByText(
+          'Consulte o código EOL ou o CPF do responsável para localizar o participante.',
+        ),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+    },
+  )
+
   it('salva o rascunho incompleto', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
 
     await liberarInformacoesSaude(usuario)
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await localizarParticipantePorEol(usuario)
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
         expect.objectContaining({
+          aceitouTermoLgpd: true,
           grupo: 'BERCARIO_I',
           polo: '',
           tipoEstudante: TIPO_ESTUDANTE_REDE,
-          codigoEol: '',
+          codigoEol: '1234567',
           cpf: '',
           cpf_participante: '',
-          nomeCompleto: '',
-          dataNascimento: '',
+          nomeCompleto: 'Ana Souza',
+          dataNascimento: '2018-05-16',
           email: '',
           dreCodigoEol: '',
           dreNome: '',
@@ -1860,10 +2080,7 @@ describe('ParticipanteForm', () => {
     )
     renderFormulario()
     await responderPerguntasSaudeComoNao(usuario)
-    await usuario.type(
-      screen.getByRole('textbox', { name: /cpf do responsável/i }),
-      '12345678901',
-    )
+    await localizarParticipantePorEol(usuario)
     await usuario.click(screen.getByLabelText(/\bdre\b/i))
     await usuario.click(
       await screen.findByRole('option', { name: 'DRE Butantã' }),
@@ -1878,9 +2095,11 @@ describe('ParticipanteForm', () => {
     )
     await usuario.type(screen.getByLabelText(/\be-mail\b/i), 'ana@email.com')
     await responderInformacoesPorGrupo(usuario)
+    await confirmarResponsavelLegal(usuario)
     await usuario.click(
       screen.getByRole('button', { name: /^finalizar inscrição$/i }),
     )
+    await enviarCadastroComDeclaracao(usuario, 'finalizar')
     await waitFor(() => {
       expect(showToastMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1926,9 +2145,8 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await responderPerguntasSaudeComoNao(usuario)
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await localizarParticipantePorEol(usuario)
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(showToastMock).toHaveBeenCalledWith({
@@ -1945,9 +2163,7 @@ describe('ParticipanteForm', () => {
       status_label: 'Rascunho',
     })
     showToastMock.mockClear()
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledTimes(2)
@@ -1980,10 +2196,7 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await escolherGrupo(usuario, 'Berçário I')
-    await usuario.type(
-      screen.getByRole('textbox', { name: /cpf do responsável/i }),
-      '12345678901',
-    )
+    await localizarParticipantePorEol(usuario)
     await usuario.click(screen.getByLabelText(/\bdre\b/i))
     await usuario.click(
       await screen.findByRole('option', { name: 'DRE Butantã' }),
@@ -2000,9 +2213,11 @@ describe('ParticipanteForm', () => {
 
     await responderPerguntasSaudeComoNao(usuario)
     await responderInformacoesPorGrupo(usuario)
+    await confirmarResponsavelLegal(usuario)
     await usuario.click(
       screen.getByRole('button', { name: /finalizar inscrição/i }),
     )
+    await enviarCadastroComDeclaracao(usuario, 'finalizar')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -2027,7 +2242,7 @@ describe('ParticipanteForm', () => {
       screen.getByRole('button', { name: /informações de saúde/i }),
     )
 
-    const respostasSim = screen.getAllByRole('radio', { name: 'Sim' })
+    const respostasSim = painelSaude().getAllByRole('radio', { name: 'Sim' })
     const seletoresQual = screen.getAllByRole('combobox', { name: /qual/i })
 
     await usuario.click(respostasSim[0])
@@ -2068,9 +2283,8 @@ describe('ParticipanteForm', () => {
       'Convênio A',
     )
 
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await localizarParticipantePorEol(usuario)
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -2226,6 +2440,7 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await escolherEstudanteExterno(usuario)
+    await preencherIdentificacaoExterna(usuario)
     await usuario.click(
       screen.getByRole('button', { name: /informações por grupo/i }),
     )
@@ -2249,9 +2464,7 @@ describe('ParticipanteForm', () => {
     expect(particular).toBeChecked()
     expect(estadual).not.toBeChecked()
 
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -2341,7 +2554,7 @@ describe('ParticipanteForm', () => {
     await waitFor(() => {
       expect(secao).toHaveAttribute('aria-expanded', 'true')
     })
-    expect(screen.getAllByText('Este campo é obrigatório.')).toHaveLength(7)
+    expect(screen.getAllByText('Este campo é obrigatório.')).toHaveLength(8)
     expect(
       screen.getByRole('radiogroup', { name: /tipo de escola/i }),
     ).toBeInTheDocument()
@@ -2375,6 +2588,7 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await escolherEstudanteExterno(usuario)
+    await preencherIdentificacaoExterna(usuario)
     await usuario.click(
       screen.getByRole('button', { name: /informações por grupo/i }),
     )
@@ -2394,9 +2608,7 @@ describe('ParticipanteForm', () => {
     await usuario.type(unidade, 'Escola Estadual Modelo')
     await usuario.type(turma, '7A')
     await usuario.type(ano, '7')
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -2416,9 +2628,8 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await escolherEstudanteExterno(usuario)
-    await usuario.click(
-      screen.getByRole('button', { name: /salvar rascunho/i }),
-    )
+    await preencherIdentificacaoExterna(usuario)
+    await enviarCadastroComDeclaracao(usuario, 'rascunho')
 
     await waitFor(() => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
@@ -2580,7 +2791,7 @@ describe('ParticipanteForm', () => {
     )
   })
 
-  it('mantém o CPF do estudante externo editável e não acusa a própria inscrição', async () => {
+  it('libera a identificação no rascunho externo e não acusa a própria inscrição', async () => {
     const usuario = userEvent.setup()
     checarDuplicidadeInscricaoEstudanteExternoMock.mockResolvedValue({
       possui_inscricao: true,
@@ -2591,6 +2802,8 @@ describe('ParticipanteForm', () => {
       tipo_estudante_label: 'Estudante externo',
       codigo_eol: '',
       cpf_participante: '39200791085',
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
     })
 
     renderFormularioEdicao()
@@ -2600,6 +2813,10 @@ describe('ParticipanteForm', () => {
     })
     expect(cpf).toHaveValue('392.007.910-85')
     expect(cpf).not.toHaveAttribute('readonly')
+    expect(screen.getByRole('combobox', { name: /agrupamento/i })).toBeEnabled()
+    expect(
+      screen.getByRole('combobox', { name: /tipo de estudante/i }),
+    ).toBeEnabled()
     expect(
       checarDuplicidadeInscricaoEstudanteExternoMock,
     ).not.toHaveBeenCalled()
@@ -2616,6 +2833,137 @@ describe('ParticipanteForm', () => {
       expect(
         checarDuplicidadeInscricaoEstudanteExternoMock,
       ).toHaveBeenCalledWith('12345678909')
+    })
+  })
+
+  it('trava a identificação na edição externa completa', async () => {
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      tipo_estudante: 'ESTUDANTE_EXTERNO',
+      codigo_eol: '',
+      cpf_participante: '392.007.910-85',
+    })
+    renderFormularioEdicao()
+
+    const cpf = await screen.findByRole('textbox', {
+      name: /cpf do\(a\) participante/i,
+    })
+    expect(cpf).toHaveValue('392.007.910-85')
+    expect(cpf).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/agrupamento/i)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/tipo de estudante/i)).toHaveAttribute(
+      'readonly',
+    )
+    expect(screen.getByLabelText(/\be-mail\b/i)).not.toHaveAttribute('readonly')
+    expect(
+      screen.queryByRole('button', { name: /salvar rascunho/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('permite salvar novamente o rascunho da rede', async () => {
+    const usuario = userEvent.setup()
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
+    })
+    renderFormularioEdicao()
+
+    await usuario.click(
+      await screen.findByRole('button', { name: /salvar rascunho/i }),
+    )
+
+    await waitFor(() => {
+      expect(atualizarInscricaoMock).toHaveBeenCalledWith(
+        'inscricao-1',
+        expect.objectContaining({ tipoEstudante: TIPO_ESTUDANTE_REDE }),
+      )
+    })
+  })
+
+  it('exige nova consulta ao mudar o EOL do rascunho da rede', async () => {
+    const usuario = userEvent.setup()
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
+    })
+    renderFormularioEdicao()
+
+    const codigoEol = await screen.findByRole('textbox', {
+      name: /código eol/i,
+    })
+    await usuario.clear(codigoEol)
+    await usuario.type(codigoEol, '7654321')
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+
+    expect(
+      await screen.findByText(
+        'Consulte o código EOL ou o CPF do responsável para localizar o participante.',
+      ),
+    ).toBeInTheDocument()
+    expect(atualizarInscricaoMock).not.toHaveBeenCalled()
+  })
+
+  it('mantém o aceite do termo ao trocar o tipo de estudante do rascunho', async () => {
+    const usuario = userEvent.setup()
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      tipo_estudante: TIPO_ESTUDANTE_EXTERNO,
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
+    })
+    renderFormularioEdicao()
+
+    await usuario.click(await screen.findByLabelText(/tipo de estudante/i))
+    await usuario.click(
+      screen.getByRole('option', { name: ROTULO_ESTUDANTE_REDE }),
+    )
+    await localizarParticipantePorEol(usuario)
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+
+    await waitFor(() => {
+      expect(atualizarInscricaoMock).toHaveBeenCalledWith(
+        'inscricao-1',
+        expect.objectContaining({
+          tipoEstudante: TIPO_ESTUDANTE_REDE,
+          aceitouTermoLgpd: true,
+        }),
+      )
+    })
+  })
+
+  it('salva a edição do rascunho externo com e-mail em branco', async () => {
+    const usuario = userEvent.setup()
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      tipo_estudante: 'ESTUDANTE_EXTERNO',
+      codigo_eol: '',
+      cpf: '12345678909',
+      cpf_participante: '39200791085',
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
+    })
+    atualizarInscricaoMock.mockResolvedValueOnce({
+      status: 'RASCUNHO',
+      status_label: 'Rascunho',
+    })
+    renderFormularioEdicao()
+
+    await usuario.clear(await screen.findByLabelText(/\be-mail\b/i))
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+
+    await waitFor(() => {
+      expect(atualizarInscricaoMock).toHaveBeenCalledWith(
+        'inscricao-1',
+        expect.objectContaining({ email: '', cpf_participante: '39200791085' }),
+      )
     })
   })
 
@@ -2714,4 +3062,207 @@ describe('ParticipanteForm', () => {
     )
     expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
   })
+
+  it('agrupa informações básicas nas quatro subseções e mostra o aviso', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    expect(
+      screen.getByRole('heading', { name: 'Identificação do participante' }),
+    ).toHaveClass('border-b')
+    expect(
+      screen.queryByRole('heading', { name: 'Dados do(a) responsável legal' }),
+    ).not.toBeInTheDocument()
+
+    await escolherGrupo(usuario, 'Berçário I')
+
+    expect(
+      screen.getByRole('heading', { name: 'Dados do(a) responsável legal' }),
+    ).toHaveClass('border-b')
+    expect(
+      screen.getByRole('heading', {
+        name: 'Dados do(a) responsável pela inscrição',
+      }),
+    ).toHaveClass('border-b')
+    expect(
+      screen.getByRole('heading', { name: 'Dados do participante' }),
+    ).toHaveClass('border-b')
+    expect(
+      screen.getByText(/selecione "não" abaixo para habilitar os campos/i),
+    ).toBeInTheDocument()
+  })
+
+  it('coloca o CPF do responsável legal na subseção do estudante externo', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherEstudanteExterno(usuario)
+
+    expect(
+      screen.getByRole('textbox', { name: /cpf do\(a\) responsável legal/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('textbox', {
+        name: /consultar por cpf do responsável/i,
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('oculta nome e CPF ao escolher Sim e limpa o que foi digitado em Não', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    const pergunta = screen.getByRole('radiogroup', {
+      name: /quem está realizando a inscrição é o responsável legal/i,
+    })
+    expect(
+      screen.queryByRole('textbox', {
+        name: /nome do\(a\) responsável pela inscrição/i,
+      }),
+    ).not.toBeInTheDocument()
+
+    await usuario.click(within(pergunta).getByRole('radio', { name: 'Não' }))
+    await usuario.type(
+      screen.getByRole('textbox', {
+        name: /nome do\(a\) responsável pela inscrição/i,
+      }),
+      'Tia Ana',
+    )
+    await usuario.type(
+      screen.getByRole('textbox', {
+        name: /cpf do\(a\) responsável pela inscrição/i,
+      }),
+      '12345678909',
+    )
+
+    await usuario.click(within(pergunta).getByRole('radio', { name: 'Sim' }))
+    expect(
+      screen.queryByRole('textbox', {
+        name: /nome do\(a\) responsável pela inscrição/i,
+      }),
+    ).not.toBeInTheDocument()
+
+    await usuario.click(within(pergunta).getByRole('radio', { name: 'Não' }))
+    expect(
+      screen.getByRole('textbox', {
+        name: /nome do\(a\) responsável pela inscrição/i,
+      }),
+    ).toHaveValue('')
+    expect(
+      screen.getByRole('textbox', {
+        name: /cpf do\(a\) responsável pela inscrição/i,
+      }),
+    ).toHaveValue('')
+  })
+
+  it('reidrata Sim e esconde os dados de quem inscreve', async () => {
+    renderFormularioEdicao()
+
+    const pergunta = await screen.findByRole('radiogroup', {
+      name: /quem está realizando a inscrição é o responsável legal/i,
+    })
+    expect(within(pergunta).getByRole('radio', { name: 'Sim' })).toBeChecked()
+    expect(
+      screen.queryByRole('textbox', {
+        name: /nome do\(a\) responsável pela inscrição/i,
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('reidrata Não com nome e CPF de quem inscreve', async () => {
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      responsavel_legal_realiza_inscricao: false,
+      responsavel_pela_inscricao_nome: 'Tia Ana',
+      responsavel_pela_inscricao_cpf: '12345678909',
+    })
+    renderFormularioEdicao()
+
+    expect(
+      await screen.findByRole('textbox', {
+        name: /nome do\(a\) responsável pela inscrição/i,
+      }),
+    ).toHaveValue('Tia Ana')
+    expect(
+      screen.getByRole('textbox', {
+        name: /cpf do\(a\) responsável pela inscrição/i,
+      }),
+    ).toHaveValue('123.456.789-09')
+  })
+
+  it('exibe a mensagem de campo obrigatório na edição com dados de quem inscreve em branco', async () => {
+    const usuario = userEvent.setup()
+    obterInscricaoMock.mockResolvedValue({
+      ...inscricaoDetalheExemplo,
+      responsavel_legal_realiza_inscricao: false,
+      responsavel_pela_inscricao_nome: '',
+      responsavel_pela_inscricao_cpf: '',
+    })
+    renderFormularioEdicao()
+
+    const nome = await screen.findByRole('textbox', {
+      name: /nome do\(a\) responsável pela inscrição/i,
+    })
+    const cpf = screen.getByRole('textbox', {
+      name: /cpf do\(a\) responsável pela inscrição/i,
+    })
+    await usuario.click(
+      screen.getByRole('button', { name: /^finalizar inscrição$/i }),
+    )
+
+    for (const campo of [nome, cpf]) {
+      expect(campo.closest('[data-slot="field"]')).toHaveTextContent(
+        'Este campo é obrigatório.',
+      )
+    }
+    expect(atualizarInscricaoMock).not.toHaveBeenCalled()
+  })
+
+  it('impede finalizar agrupamento infantil quando quem inscreve não é o responsável legal', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Mini Grupo II')
+    const pergunta = screen.getByRole('radiogroup', {
+      name: /quem está realizando a inscrição é o responsável legal/i,
+    })
+    await usuario.click(within(pergunta).getByRole('radio', { name: 'Não' }))
+    await usuario.click(
+      screen.getByRole('button', { name: /^finalizar inscrição$/i }),
+    )
+
+    expect(
+      await screen.findByText(MENSAGEM_RESPONSAVEL_LEGAL_OBRIGATORIO),
+    ).toBeInTheDocument()
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('exige nome e CPF de quem inscreve quando a resposta é Não', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherEstudanteExterno(usuario)
+    const pergunta = screen.getByRole('radiogroup', {
+      name: /quem está realizando a inscrição é o responsável legal/i,
+    })
+    await usuario.click(within(pergunta).getByRole('radio', { name: 'Não' }))
+    await usuario.click(
+      screen.getByRole('button', { name: /^finalizar inscrição$/i }),
+    )
+
+    const nome = await screen.findByRole('textbox', {
+      name: /nome do\(a\) responsável pela inscrição/i,
+    })
+    const cpf = screen.getByRole('textbox', {
+      name: /cpf do\(a\) responsável pela inscrição/i,
+    })
+    expect(nome.closest('[data-slot="field"]')).toHaveTextContent(
+      'Este campo é obrigatório.',
+    )
+    expect(cpf.closest('[data-slot="field"]')).toHaveTextContent(
+      'Este campo é obrigatório.',
+    )
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+  }, 30_000)
 })

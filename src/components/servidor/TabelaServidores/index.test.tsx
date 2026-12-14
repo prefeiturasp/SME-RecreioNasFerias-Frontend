@@ -41,6 +41,7 @@ const servidorBase: ServidorApi = {
   },
   email: 'ana.souza@exemplo.gov.br',
   cpf: '123.456.789-00',
+  cpf_anonimizado: '123.XXX.XXX-00',
   perfis: [
     { codigo: 'GESTOR', nome: 'Gestor' },
     { codigo: 'AUDITOR', nome: 'Auditor' },
@@ -144,7 +145,7 @@ describe('TabelaServidores', () => {
     expect(screen.getByText('Secretaria de Administração')).toBeInTheDocument()
     expect(screen.getByText('Analista')).toBeInTheDocument()
     expect(screen.getByText('ana.souza@exemplo.gov.br')).toBeInTheDocument()
-    expect(screen.getByText('123.456.789-00')).toBeInTheDocument()
+    expect(screen.getByText('123.XXX.XXX-00')).toBeInTheDocument()
     expect(screen.getByText('Gestor, Auditor')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Editar servidor' }),
@@ -270,6 +271,7 @@ describe('TabelaServidores', () => {
       },
       email: 'email-invalido',
       cpf: null as unknown as string,
+      cpf_anonimizado: null as unknown as string,
       perfis: [],
     }
 

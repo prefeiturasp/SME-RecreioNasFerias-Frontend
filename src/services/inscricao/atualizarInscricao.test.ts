@@ -55,6 +55,10 @@ const dadosInscricaoExemplo: DadosCadastroInscricao = {
   responsavelRetirada: 'Maria Souza',
   autorizaUsoPiscina: 'sim',
   tipoEscola: '',
+  responsavelLegalRealizaInscricao: '',
+  responsavelPelaInscricaoNome: '',
+  responsavelPelaInscricaoCpf: '',
+  aceitouTermoLgpd: true,
 }
 
 const respostaAtualizacaoExemplo = {
@@ -87,6 +91,10 @@ describe('atualizarInscricao', () => {
         autoriza_uso_piscina: true,
         tipo_escola: '',
       }),
+    )
+    expect(apiPutMock.mock.calls[0][1]).toHaveProperty(
+      'aceitou_termo_lgpd',
+      true,
     )
   })
 
