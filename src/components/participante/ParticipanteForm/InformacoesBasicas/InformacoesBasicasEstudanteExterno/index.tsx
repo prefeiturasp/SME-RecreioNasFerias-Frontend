@@ -168,22 +168,34 @@ export const CPFResponsavelEstudanteExterno = ({
   control,
 }: Readonly<InformacoesBasicasEstudanteExternoProps>) => {
   const { dismissToast, showToast } = useToast()
-  const [cpf, cpfParticipante] = useWatch({
-    control,
-    name: ['cpf', 'cpf_participante'],
-  })
+  const [cpf, cpfParticipante, cpfDeQuemInscreve, responsavelLegalInscreve] =
+    useWatch({
+      control,
+      name: [
+        'cpf',
+        'cpf_participante',
+        'responsavelPelaInscricaoCpf',
+        'responsavelLegalRealizaInscricao',
+      ],
+    })
   const cpfsIguais = cpfsSaoIguais(cpf, cpfParticipante)
+  const cpfDeQuemInscreveRepetido =
+    responsavelLegalInscreve === 'nao' &&
+    (cpfsSaoIguais(cpfDeQuemInscreve, cpf) ||
+      cpfsSaoIguais(cpfDeQuemInscreve, cpfParticipante))
 
   useEffect(() => {
-    if (!cpfsIguais) return
+    if (!cpfsIguais && !cpfDeQuemInscreveRepetido) return
 
     showToast({
       id: 'cpfs-iguais',
       variant: 'destructive',
-      description: MENSAGEM_CPFS_IGUAIS,
+      description: cpfDeQuemInscreveRepetido
+        ? 'O CPF de quem inscreve deve ser diferente do CPF do participante e do responsável legal.'
+        : MENSAGEM_CPFS_IGUAIS,
     })
     return () => dismissToast('cpfs-iguais')
-  }, [cpfsIguais, dismissToast, showToast])
+  }, [cpfsIguais, cpfDeQuemInscreveRepetido, dismissToast, showToast])
 
   return (
     <FormFieldEol
