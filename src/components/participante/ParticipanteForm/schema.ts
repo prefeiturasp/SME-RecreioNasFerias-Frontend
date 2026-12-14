@@ -29,9 +29,11 @@ const telefone = z
 
 export const aceitouTermoLgpdBase = z.boolean()
 
+const campoObrigatorio = z.string().trim().min(1, 'Este campo é obrigatório.')
+
 const formSchemaBase = z.object({
-  grupo: z.string(),
-  tipoEstudante: z.string(),
+  grupo: campoObrigatorio,
+  tipoEstudante: campoObrigatorio,
   codigoEol: z.string(),
   cpf: z.string().regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
   cpf_participante: z
@@ -104,17 +106,14 @@ type AdicionarCampoObrigatorio = (caminho: string, mensagem?: string) => void
 function validarEstudanteExterno(
   dados: DadosFormulario,
   adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
-  exigirCampos: boolean,
 ) {
   if (!dados.cpf_participante) {
-    if (exigirCampos) adicionarCampoObrigatorio('cpf_participante')
+    adicionarCampoObrigatorio('cpf_participante')
   } else if (!validarCpf(dados.cpf_participante)) {
     adicionarCampoObrigatorio('cpf_participante', 'Informe um CPF válido.')
   }
 
-  if (!dados.cpf) {
-    if (exigirCampos) adicionarCampoObrigatorio('cpf')
-  } else if (!validarCpf(dados.cpf)) {
+  if (dados.cpf && !validarCpf(dados.cpf)) {
     adicionarCampoObrigatorio('cpf', 'Informe um CPF válido.')
   }
 
@@ -129,44 +128,27 @@ function validarEstudanteExterno(
     adicionarCampoObrigatorio('cpf', MENSAGEM_CPFS_IGUAIS)
   }
 
-  if (!exigirCampos) return
-
-  const camposObrigatoriosEstudanteExterno = [
-    'nomeCompleto',
-    'dataNascimento',
-    'cpf',
-    'nomeResponsavel',
-    'cep',
-    'logradouro',
-    'numero',
-    'bairro',
-    'cidade',
-  ] as const
-
-  for (const campo of camposObrigatoriosEstudanteExterno) {
-    if (!dados[campo]) adicionarCampoObrigatorio(campo)
-  }
+  if (!dados.nomeCompleto.trim()) adicionarCampoObrigatorio('nomeCompleto')
 }
 
 function validarIdentificacao(
   dados: DadosFormulario,
   adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
-  exigirCampos: boolean,
 ) {
   if (dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO) {
-    validarEstudanteExterno(dados, adicionarCampoObrigatorio, exigirCampos)
+    validarEstudanteExterno(dados, adicionarCampoObrigatorio)
     return
   }
+
+  if (dados.tipoEstudante !== TIPO_ESTUDANTE_REDE) return
 
   if (dados.possuiInscricaoEolParticipante) {
     adicionarCampoObrigatorio('codigoEol', MENSAGEM_INSCRICAO_EOL_EXISTENTE)
   }
 
   const codigoEolValido = /^\d{6,7}$/.test(dados.codigoEol)
-  if (!exigirCampos) {
-    if (dados.codigoEol && !codigoEolValido) {
-      adicionarCampoObrigatorio('codigoEol', 'Informe um código EOL válido.')
-    }
+  if (dados.codigoEol && !codigoEolValido) {
+    adicionarCampoObrigatorio('codigoEol', 'Informe um código EOL válido.')
     return
   }
 
@@ -176,10 +158,15 @@ function validarIdentificacao(
     for (const caminho of ['codigoEol', 'cpf']) {
       adicionarCampoObrigatorio(caminho, 'Informe um CPF ou código EOL válido.')
     }
+  } else if (!dados.nomeCompleto.trim()) {
+    adicionarCampoObrigatorio(
+      codigoEolValido ? 'codigoEol' : 'cpf',
+      'Consulte o código EOL ou o CPF do responsável para localizar o participante.',
+    )
   }
 }
 
-function validarResponsavelPelaInscricao(
+function validarRespostaSobreResponsavelLegal(
   dados: DadosFormulario,
   adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
 ) {
@@ -200,10 +187,31 @@ function validarResponsavelPelaInscricao(
 
   if (!dados.responsavelLegalRealizaInscricao) {
     adicionarCampoObrigatorio('responsavelLegalRealizaInscricao')
-    return
+  }
+}
+
+function validarDadosDeQuemInscreve(
+  dados: DadosFormulario,
+  adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
+) {
+  if (dados.responsavelLegalRealizaInscricao !== 'nao') return
+
+  if (cpfsSaoIguais(dados.responsavelPelaInscricaoCpf, dados.cpf)) {
+    adicionarCampoObrigatorio(
+      'responsavelPelaInscricaoCpf',
+      'Você marcou "Não", mas informou o CPF do responsável legal. Informe o CPF de quem está realizando a inscrição.',
+    )
   }
 
-  if (dados.responsavelLegalRealizaInscricao !== 'nao') return
+  if (
+    dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO &&
+    cpfsSaoIguais(dados.responsavelPelaInscricaoCpf, dados.cpf_participante)
+  ) {
+    adicionarCampoObrigatorio(
+      'responsavelPelaInscricaoCpf',
+      'O CPF do responsável pela inscrição não pode ser igual ao CPF do participante.',
+    )
+  }
 
   if (!dados.responsavelPelaInscricaoNome.trim()) {
     adicionarCampoObrigatorio('responsavelPelaInscricaoNome')
@@ -231,30 +239,37 @@ function criarAdicionadorDeErro(contexto: z.RefinementCtx) {
 
 export const formSchemaRascunho = formSchemaBase.superRefine(
   (dados, contexto) => {
-    validarIdentificacao(dados, criarAdicionadorDeErro(contexto), false)
+    const adicionarCampoObrigatorio = criarAdicionadorDeErro(contexto)
+    validarIdentificacao(dados, adicionarCampoObrigatorio)
+    validarDadosDeQuemInscreve(dados, adicionarCampoObrigatorio)
   },
 )
 
-const formSchema = formSchemaBase.superRefine((dados, contexto) => {
+const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
   const adicionarCampoObrigatorio = criarAdicionadorDeErro(contexto)
-  validarIdentificacao(dados, adicionarCampoObrigatorio, true)
-  validarResponsavelPelaInscricao(dados, adicionarCampoObrigatorio)
+  if (dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO) {
+    const camposObrigatoriosEstudanteExterno = [
+      'dataNascimento',
+      'cpf',
+      'nomeResponsavel',
+      'cep',
+      'logradouro',
+      'numero',
+      'bairro',
+      'cidade',
+    ] as const
+
+    for (const campo of camposObrigatoriosEstudanteExterno) {
+      if (!dados[campo]) adicionarCampoObrigatorio(campo)
+    }
+  }
+  validarRespostaSobreResponsavelLegal(dados, adicionarCampoObrigatorio)
 
   const exigeRespostasDoGrupo =
     dados.tipoEstudante === TIPO_ESTUDANTE_REDE ||
     dados.tipoEstudante === TIPO_ESTUDANTE_EXTERNO
 
   const camposObrigatorios = [
-    {
-      condicao: !dados.grupo,
-      preenchido: Boolean(dados.grupo.trim()),
-      caminho: 'grupo',
-    },
-    {
-      condicao: !dados.tipoEstudante,
-      preenchido: Boolean(dados.tipoEstudante.trim()),
-      caminho: 'tipoEstudante',
-    },
     {
       condicao: !dados.telefone1,
       preenchido: Boolean(dados.telefone1.trim()),

@@ -84,14 +84,41 @@ const externoProntoParaFinalizar = {
   aceitouTermoLgpd: true,
 }
 
+const rascunhoRede = {
+  ...vazio,
+  grupo: 'ONZE_A_14_ANOS',
+  tipoEstudante: 'ESTUDANTE_DA_REDE',
+  codigoEol: '1234567',
+  nomeCompleto: 'Ana Souza',
+}
+
+const rascunhoExterno = {
+  ...vazio,
+  grupo: 'ONZE_A_14_ANOS',
+  tipoEstudante: 'ESTUDANTE_EXTERNO',
+  cpf_participante: '52998224725',
+  nomeCompleto: 'Ana Souza',
+}
+
 describe('ParticipanteForm schema', () => {
-  it('aceita o formulário vazio apenas como rascunho', () => {
-    expect(formSchemaRascunho.safeParse(vazio).success).toBe(true)
+  it.each([
+    [vazio, ['grupo', 'tipoEstudante']],
+    [{ ...rascunhoRede, codigoEol: '' }, ['codigoEol', 'cpf']],
+    [
+      { ...rascunhoExterno, cpf_participante: '', nomeCompleto: '   ' },
+      ['cpf_participante', 'nomeCompleto'],
+    ],
+  ] as const)('exige os campos mínimos do rascunho', (dados, campos) => {
+    const resultado = formSchemaRascunho.safeParse(dados)
+
+    expect(resultado.error?.issues.map((issue) => issue.path[0])).toEqual(
+      campos,
+    )
   })
 
   it('exige o consentimento LGPD também para salvar um rascunho', () => {
     const resultado = formSchemaRascunho.safeParse({
-      ...vazio,
+      ...rascunhoRede,
       aceitouTermoLgpd: false,
     })
 
@@ -108,41 +135,43 @@ describe('ParticipanteForm schema', () => {
   })
 
   it.each([
-    ['sem CPF nem código EOL', ''],
-    ['com código EOL incompleto', '12345'],
-  ])('exige CPF ou código EOL válido %s', (_descricao, codigoEol) => {
-    const resultado = formSchema.safeParse({ ...vazio, codigoEol })
+    ['rascunho', formSchemaRascunho],
+    ['finalização', formSchema],
+  ] as const)('valida a identificação da rede em %s', (_, schema) => {
+    const semParticipante = schema.safeParse({
+      ...rascunhoRede,
+      nomeCompleto: '',
+    })
+    expect(semParticipante.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['codigoEol'],
+        message:
+          'Consulte o código EOL ou o CPF do responsável para localizar o participante.',
+      }),
+    )
 
-    expect(resultado.success).toBe(false)
-    if (resultado.success) return
-    expect(resultado.error.issues).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          path: ['codigoEol'],
-          message: 'Informe um CPF ou código EOL válido.',
-        }),
-        expect.objectContaining({
-          path: ['cpf'],
-          message: 'Informe um CPF ou código EOL válido.',
-        }),
-      ]),
+    const eolInvalidoComCpfValido = schema.safeParse({
+      ...rascunhoRede,
+      codigoEol: '12345',
+      cpf: '12345678909',
+    })
+    expect(eolInvalidoComCpfValido.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['codigoEol'],
+        message: 'Informe um código EOL válido.',
+      }),
     )
   })
 
   it.each([
-    ['CPF', { cpf: '12345678901' }],
+    ['CPF', { cpf: '12345678909' }],
     ['código EOL', { codigoEol: '123456' }],
     ['código EOL com sete dígitos', { codigoEol: '1234567' }],
   ])('aceita identificação por %s', (_descricao, identificador) => {
     expect(
-      formSchema.safeParse({
-        ...vazio,
-        grupo: 'grupo',
-        tipoEstudante: 'estudante',
-        telefone1: '11999999999',
-        email: 'ana@email.com',
-        dreCodigoEol: 'dre',
-        polo: 'polo',
+      formSchemaRascunho.safeParse({
+        ...rascunhoRede,
+        codigoEol: '',
         ...identificador,
       }).success,
     ).toBe(true)
@@ -274,7 +303,6 @@ describe('ParticipanteForm schema', () => {
         .map((issue) => [issue.path[0], issue.message]),
     ).toEqual(
       [
-        'cpf',
         'nomeCompleto',
         'dataNascimento',
         'cpf',
@@ -364,12 +392,6 @@ describe('ParticipanteForm schema', () => {
     ).toBe(false)
   })
 
-  it('aceita CPF com 11 dígitos', () => {
-    expect(
-      formSchemaRascunho.safeParse({ ...vazio, cpf: '12345678901' }).success,
-    ).toBe(true)
-  })
-
   it('rejeita telefone incompleto', () => {
     expect(formSchema.safeParse({ ...vazio, telefone1: '123' }).success).toBe(
       false,
@@ -381,12 +403,14 @@ describe('ParticipanteForm schema', () => {
 
   it('aceita telefone com 10 ou 11 dígitos', () => {
     expect(
-      formSchemaRascunho.safeParse({ ...vazio, telefone1: '1133334444' })
+      formSchemaRascunho.safeParse({ ...rascunhoRede, telefone1: '1133334444' })
         .success,
     ).toBe(true)
     expect(
-      formSchemaRascunho.safeParse({ ...vazio, telefone2: '(11) 99999-9999' })
-        .success,
+      formSchemaRascunho.safeParse({
+        ...rascunhoRede,
+        telefone2: '(11) 99999-9999',
+      }).success,
     ).toBe(true)
   })
 
@@ -397,14 +421,14 @@ describe('ParticipanteForm schema', () => {
 
   it('aceita e-mail preenchido em formato válido', () => {
     expect(
-      formSchemaRascunho.safeParse({ ...vazio, email: 'ana@email.com' })
+      formSchemaRascunho.safeParse({ ...rascunhoRede, email: 'ana@email.com' })
         .success,
     ).toBe(true)
   })
 
   it('grava o e-mail em minúsculas', () => {
     const resultado = formSchemaRascunho.safeParse({
-      ...vazio,
+      ...rascunhoRede,
       email: ' Ana@Email.com ',
     })
     expect(resultado.success && resultado.data.email).toBe('ana@email.com')
@@ -470,17 +494,8 @@ describe('ParticipanteForm schema', () => {
     },
   )
 
-  it('aceita campos de saúde vazios quando não estão marcados como sim', () => {
-    expect(formSchemaRascunho.safeParse(vazio).success).toBe(true)
-  })
-
-  it('aceita informações por grupo vazias no rascunho da rede', () => {
-    expect(
-      formSchemaRascunho.safeParse({
-        ...vazio,
-        tipoEstudante: 'ESTUDANTE_DA_REDE',
-      }).success,
-    ).toBe(true)
+  it('aceita rascunho da rede com apenas os campos mínimos', () => {
+    expect(formSchemaRascunho.safeParse(rascunhoRede).success).toBe(true)
   })
 
   it('exige saída, retirada e piscina ao finalizar estudante da rede', () => {
@@ -513,6 +528,7 @@ describe('ParticipanteForm schema', () => {
         ...vazio,
         grupo: 'BERCARIO_I',
         tipoEstudante: 'ESTUDANTE_DA_REDE',
+        nomeCompleto: 'Ana Souza',
         cpf: '12345678901',
         telefone1: '11999999999',
         email: 'ana@email.com',
@@ -547,7 +563,7 @@ describe('ParticipanteForm schema', () => {
   it('rejeita idade acima da faixa permitida no rascunho', () => {
     const dataNascimento = `${new Date().getFullYear() - 16}-01-01`
     expect(
-      formSchemaRascunho.safeParse({ ...vazio, dataNascimento }).success,
+      formSchemaRascunho.safeParse({ ...rascunhoRede, dataNascimento }).success,
     ).toBe(false)
   })
 
@@ -580,13 +596,8 @@ describe('ParticipanteForm schema', () => {
     ).toBe(true)
   })
 
-  it('aceita tipo de escola vazio no rascunho do estudante externo', () => {
-    expect(
-      formSchemaRascunho.safeParse({
-        ...vazio,
-        tipoEstudante: 'ESTUDANTE_EXTERNO',
-      }).success,
-    ).toBe(true)
+  it('aceita rascunho externo com apenas os campos mínimos', () => {
+    expect(formSchemaRascunho.safeParse(rascunhoExterno).success).toBe(true)
   })
 
   it('exige saída, retirada e piscina ao finalizar estudante externo', () => {
@@ -662,41 +673,41 @@ describe('ParticipanteForm schema', () => {
     },
   )
 
-  it('aceita unidade, turma e ano vazios no rascunho do estudante externo', () => {
-    expect(
-      formSchemaRascunho.safeParse({
-        ...vazio,
-        tipoEstudante: 'ESTUDANTE_EXTERNO',
-        unidadeEducacional: '',
-        nomeTurma: '',
-        ano: '',
-      }).success,
-    ).toBe(true)
-  })
-
-  it('aceita a pergunta em branco no rascunho', () => {
-    expect(
-      formSchemaRascunho.safeParse({
-        ...vazio,
-        grupo: 'QUATRO_A_14_ANOS',
-        tipoEstudante: 'ESTUDANTE_EXTERNO',
+  it.each([rascunhoRede, rascunhoExterno])(
+    'exige nome e CPF no rascunho de $tipoEstudante quando a resposta é Não',
+    (rascunho) => {
+      const resultado = formSchemaRascunho.safeParse({
+        ...rascunho,
         responsavelLegalRealizaInscricao: 'nao',
-        responsavelPelaInscricaoNome: '',
+        responsavelPelaInscricaoNome: '   ',
         responsavelPelaInscricaoCpf: '',
-      }).success,
-    ).toBe(true)
-  })
+      })
 
-  it('rejeita CPF parcial de quem inscreve já no rascunho', () => {
-    const resultado = formSchemaRascunho.safeParse({
-      ...vazio,
-      responsavelPelaInscricaoCpf: '123',
-    })
+      expect(resultado.error?.issues.map((issue) => issue.path[0])).toEqual([
+        'responsavelPelaInscricaoNome',
+        'responsavelPelaInscricaoCpf',
+      ])
+    },
+  )
 
-    expect(resultado.success).toBe(false)
-    if (resultado.success) return
-    expect(resultado.error.issues[0]?.message).toBe('Informe um CPF válido.')
-  })
+  it.each(['123', '11111111111'])(
+    'rejeita CPF inválido de quem inscreve no rascunho (%s)',
+    (cpf) => {
+      const resultado = formSchemaRascunho.safeParse({
+        ...rascunhoExterno,
+        responsavelLegalRealizaInscricao: 'nao',
+        responsavelPelaInscricaoNome: 'Tia Ana',
+        responsavelPelaInscricaoCpf: cpf,
+      })
+
+      expect(resultado.error?.issues).toContainEqual(
+        expect.objectContaining({
+          path: ['responsavelPelaInscricaoCpf'],
+          message: 'Informe um CPF válido.',
+        }),
+      )
+    },
+  )
 
   it.each(['BERCARIO_I', 'BERCARIO_II', 'MINI_GRUPO_I', 'MINI_GRUPO_II'])(
     'exige que o responsável legal faça a inscrição em %s, dentro e fora da rede',
@@ -793,10 +804,39 @@ describe('ParticipanteForm schema', () => {
         tipoEscola: 'ESTADUAL',
         responsavelLegalRealizaInscricao: 'nao',
         responsavelPelaInscricaoNome: 'Tia Ana',
-        responsavelPelaInscricaoCpf: '12345678909',
+        responsavelPelaInscricaoCpf: '11144477735',
       }).success,
     ).toBe(true)
   })
+
+  it.each([
+    ['rascunho', formSchemaRascunho, 'participante', 'cpf_participante'],
+    ['finalização', formSchema, 'participante', 'cpf_participante'],
+    ['rascunho', formSchemaRascunho, 'responsável legal', 'cpf'],
+    ['finalização', formSchema, 'responsável legal', 'cpf'],
+  ] as const)(
+    '%s rejeita CPF de quem inscreve igual ao do %s',
+    (_, schema, pessoa, campo) => {
+      const resultado = schema.safeParse({
+        ...vazio,
+        ...externoProntoParaFinalizar,
+        tipoEscola: 'ESTADUAL',
+        responsavelLegalRealizaInscricao: 'nao',
+        responsavelPelaInscricaoNome: 'Tia Ana',
+        responsavelPelaInscricaoCpf: externoProntoParaFinalizar[campo],
+      })
+
+      expect(resultado.error?.issues).toContainEqual(
+        expect.objectContaining({
+          path: ['responsavelPelaInscricaoCpf'],
+          message:
+            pessoa === 'responsável legal'
+              ? 'Você marcou "Não", mas informou o CPF do responsável legal. Informe o CPF de quem está realizando a inscrição.'
+              : 'O CPF do responsável pela inscrição não pode ser igual ao CPF do participante.',
+        }),
+      )
+    },
+  )
 
   it('aceita sim ao finalizar estudante da rede fora dos agrupamentos infantis', () => {
     expect(
@@ -804,6 +844,7 @@ describe('ParticipanteForm schema', () => {
         ...vazio,
         grupo: 'QUATRO_A_14_ANOS',
         tipoEstudante: 'ESTUDANTE_DA_REDE',
+        nomeCompleto: 'Ana Souza',
         cpf: '12345678901',
         telefone1: '11999999999',
         email: 'ana@email.com',
