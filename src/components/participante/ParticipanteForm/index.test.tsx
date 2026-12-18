@@ -9,6 +9,7 @@ globalThis.ResizeObserver ??=
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useForm } from 'react-hook-form'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -25,6 +26,8 @@ import {
   TIPO_ESTUDANTE_REDE,
 } from './constantes'
 import { ParticipanteForm } from './index'
+import type { FormValues } from './schema'
+import { InformacoesBasicas } from './InformacoesBasicas'
 
 const ROTULO_ESTUDANTE_REDE = 'Estudante da rede'
 const ROTULO_ESTUDANTE_EXTERNO = 'Estudante externo'
@@ -183,6 +186,8 @@ const inscricaoDetalheExemplo: InscricaoDetalhe = {
   tipo_estudante_label: 'Estudante da rede',
   grupo: 'QUATRO_A_14_ANOS',
   grupo_label: '4 a 14 anos',
+  participante_migrante_sem_cpf: false,
+  registro_nacional_migratorio: '',
   codigo_eol: '1234567',
   cpf: '12345678901',
   cpf_participante: '',
@@ -621,6 +626,27 @@ describe('ParticipanteForm', () => {
     expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
   })
 
+  it('fecha a declaração pelo botão de fechar sem enviar a inscrição', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await liberarInformacoesSaude(usuario)
+    await localizarParticipantePorEol(usuario)
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+    const dialogo = await screen.findByRole('dialog')
+
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: /close/i }),
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
+  })
+
   it('avisa e impede finalizar com idade igual ou superior a 15 anos', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
@@ -662,6 +688,17 @@ describe('ParticipanteForm', () => {
     renderFormulario()
 
     await escolherEstudanteExterno(usuario)
+    await usuario.click(
+      screen.getByRole('checkbox', {
+        name: /participante migrante sem cpf/i,
+      }),
+    )
+    await usuario.type(
+      screen.getByRole('textbox', {
+        name: /registro nacional migratório/i,
+      }),
+      '123456789',
+    )
     await preencherIdentificacaoExterna(usuario)
     await usuario.type(
       screen.getByRole('textbox', { name: /cpf do\(a\) responsável/i }),
@@ -673,12 +710,73 @@ describe('ParticipanteForm', () => {
       expect(cadastrarInscricaoMock).toHaveBeenCalledWith(
         expect.objectContaining({
           tipoEstudante: 'ESTUDANTE_EXTERNO',
+          participanteMigranteSemCPF: true,
+          registroNacionalMigratorio: '123456789',
           cpf_participante: '12345678909',
           cpf: '52998224725',
         }),
         expect.anything(),
       )
     })
+  })
+
+  it('revalida o CPF do participante ao marcar ou desmarcar migrante sem CPF', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await escolherEstudanteExterno(usuario)
+
+    await usuario.click(
+      screen.getByRole('button', { name: /salvar rascunho/i }),
+    )
+    const cpfParticipante = screen.getByRole('textbox', {
+      name: /cpf do\(a\) participante/i,
+    })
+    await waitFor(() => {
+      expect(cpfParticipante).toHaveAttribute('aria-invalid', 'true')
+    })
+
+    const checkboxMigrante = screen.getByRole('checkbox', {
+      name: /participante migrante sem cpf/i,
+    })
+    await usuario.click(checkboxMigrante)
+    await waitFor(() => {
+      expect(cpfParticipante).toHaveAttribute('aria-invalid', 'false')
+    })
+
+    await usuario.click(checkboxMigrante)
+    await waitFor(() => {
+      expect(cpfParticipante).toHaveAttribute('aria-invalid', 'true')
+    })
+  })
+
+  it('limpa o RNM ao desmarcar participante migrante sem CPF', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await escolherEstudanteExterno(usuario)
+
+    const checkboxMigrante = screen.getByRole('checkbox', {
+      name: /participante migrante sem cpf/i,
+    })
+    await usuario.click(checkboxMigrante)
+
+    const campoRnm = screen.getByRole('textbox', {
+      name: /registro nacional migratório/i,
+    })
+    await usuario.type(campoRnm, '123456789')
+    await usuario.click(checkboxMigrante)
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: /registro nacional migratório/i,
+      }),
+    ).not.toBeInTheDocument()
+
+    await usuario.click(checkboxMigrante)
+    expect(
+      screen.getByRole('textbox', {
+        name: /registro nacional migratório/i,
+      }),
+    ).toHaveValue('')
   })
 
   it('consulta duplicidade quando o CPF do estudante externo está completo', async () => {
@@ -2715,6 +2813,23 @@ describe('ParticipanteForm', () => {
     expect(obterParticipanteCpfMock).not.toHaveBeenCalled()
   })
 
+  it('não exibe o formulário quando falha ao carregar uma edição', async () => {
+    obterInscricaoMock.mockRejectedValueOnce(new Error('Falha ao carregar'))
+    renderFormularioEdicao()
+
+    await waitFor(() => {
+      expect(obterInscricaoMock).toHaveBeenCalledWith('inscricao-1')
+      expect(
+        screen.queryByText('Carregando inscrição...'),
+      ).not.toBeInTheDocument()
+    })
+    expect(
+      screen.queryByRole('form', {
+        name: /formulário de edição de participante/i,
+      }),
+    ).not.toBeInTheDocument()
+  })
+
   it('preenche de novo a edição ao consultar o mesmo código EOL da inscrição', async () => {
     const usuario = userEvent.setup()
     obterParticipanteEolMock.mockResolvedValue(participanteEolExemplo)
@@ -2789,6 +2904,34 @@ describe('ParticipanteForm', () => {
     expect(screen.getByLabelText(/\be-mail\b/i)).toHaveValue(
       'mariafernanda@gmail.com',
     )
+  })
+
+  it('atualiza o segundo telefone da edição ao consultar por CPF', async () => {
+    const usuario = userEvent.setup()
+    obterParticipanteCpfMock.mockResolvedValue({
+      ...participanteEolExemplo,
+      telefone_contato_2: '11922223333',
+    })
+    renderFormularioEdicao()
+
+    await screen.findByRole('textbox', {
+      name: /consultar por cpf do responsável/i,
+    })
+    await usuario.click(
+      screen.getByRole('button', { name: /consultar cpf do responsável/i }),
+    )
+
+    await waitFor(() => {
+      expect(obterParticipanteCpfMock).toHaveBeenCalledTimes(1)
+      expect(
+        screen.getByRole('textbox', {
+          name: /nome completo do\(a\) participante/i,
+        }),
+      ).toHaveValue('ANNA JULIA ARAUJO SA')
+    })
+    expect(
+      screen.getByLabelText(/telefone de contato\/emergência 2/i),
+    ).toHaveValue('11922223333')
   })
 
   it('libera a identificação no rascunho externo e não acusa a própria inscrição', async () => {
@@ -3092,6 +3235,45 @@ describe('ParticipanteForm', () => {
     ).toBeInTheDocument()
   })
 
+  it('não mostra a data de nascimento para um tipo de estudante desconhecido', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    function FormularioComTipoDesconhecido() {
+      const { control, setValue, trigger } = useForm<FormValues>()
+
+      return (
+        <InformacoesBasicas
+          control={control}
+          setValue={setValue}
+          trigger={trigger}
+          grupo="QUATRO_A_14_ANOS"
+          tipoTravado={false}
+          camposLiberados
+          tipoEstudante="TIPO_DESCONHECIDO"
+          dreCodigoEol=""
+          dres={[]}
+          polos={[]}
+          tiposEstudante={[]}
+          grupos={[]}
+        />
+      )
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <FormularioComTipoDesconhecido />
+      </QueryClientProvider>,
+    )
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: /data de nascimento do\(a\) participante/i,
+      }),
+    ).not.toBeInTheDocument()
+  })
+
   it('coloca o CPF do responsável legal na subseção do estudante externo', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
@@ -3154,6 +3336,30 @@ describe('ParticipanteForm', () => {
         name: /cpf do\(a\) responsável pela inscrição/i,
       }),
     ).toHaveValue('')
+  })
+
+  it('avisa quando o CPF de quem realiza a inscrição é inválido', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    const pergunta = screen.getByRole('radiogroup', {
+      name: /quem está realizando a inscrição é o responsável legal/i,
+    })
+    await usuario.click(within(pergunta).getByRole('radio', { name: 'Não' }))
+    await usuario.type(
+      screen.getByRole('textbox', {
+        name: /cpf do\(a\) responsável pela inscrição/i,
+      }),
+      '12345678901',
+    )
+
+    expect(showToastMock).toHaveBeenCalledWith({
+      id: 'cpf-responsavel-inscricao-invalido',
+      variant: 'destructive',
+      title: 'CPF inválido',
+      description: 'Verifique os dígitos verificadores do CPF informado.',
+    })
   })
 
   it('reidrata Sim e esconde os dados de quem inscreve', async () => {
