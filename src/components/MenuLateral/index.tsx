@@ -50,7 +50,7 @@ const ITENS_CADASTROS: readonly ItemMenu[] = [
   {
     rotulo: 'Cadastro de Servidores',
     caminho: '/servidores',
-    caminhosAtivos: ['/cadastrar-servidor'],
+    caminhosAtivos: ['/cadastrar-servidor', '/editar-servidor'],
     permissao: PERMISSOES.visualizarUsuarios,
   },
 ]

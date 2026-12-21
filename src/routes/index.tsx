@@ -143,6 +143,14 @@ export function RotasAplicacao() {
           </RotaProtegida>
         }
       />
+      <Route
+        path="/editar-servidor/:idServidor"
+        element={
+          <RotaProtegida permissao={PERMISSOES.editarUsuarios}>
+            <PaginaCadastrarServidor />
+          </RotaProtegida>
+        }
+      />
     </Routes>
   )
 }

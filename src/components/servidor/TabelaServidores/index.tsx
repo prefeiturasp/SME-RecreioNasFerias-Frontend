@@ -168,12 +168,12 @@ export function TabelaServidores() {
           onMudarPagina={setPaginaAtual}
           onMudarItensPorPagina={mudarItensPorPagina}
           rotuloAcessivelPaginacao="Paginação dos servidores"
-          renderizarAcoes={() => (
+          renderizarAcoes={(servidor) => (
             <Tooltip>
               <TooltipTrigger
                 render={
                   <Link
-                    to="#"
+                    to={`/editar-servidor/${servidor.uuid}`}
                     aria-label="Editar servidor"
                     className="inline-flex size-7 items-center justify-center rounded-md text-brand-dark hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />

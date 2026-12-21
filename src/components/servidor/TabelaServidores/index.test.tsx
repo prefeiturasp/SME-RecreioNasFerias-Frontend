@@ -149,7 +149,7 @@ describe('TabelaServidores', () => {
     expect(screen.getByText('Gestor, Auditor')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Editar servidor' }),
-    ).toBeInTheDocument()
+    ).toHaveAttribute('href', `/editar-servidor/${servidorBase.uuid}`)
   })
 
   it('suporta resposta em formato de array direto', () => {

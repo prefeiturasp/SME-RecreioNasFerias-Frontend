@@ -117,6 +117,19 @@ vi.mock('../services/servidor/listarTiposPerfil', () => ({
   listarTiposPerfil: vi.fn().mockResolvedValue([]),
 }))
 
+vi.mock('../services/servidor/obterServidor', () => ({
+  obterServidor: vi.fn().mockResolvedValue({
+    uuid: '11111111-1111-1111-1111-111111111111',
+    rf: '1234567',
+    nome_completo: 'Ana Silva',
+    unidade_lotacao: 'COCEU',
+    cargo: null,
+    email: 'ana@example.org',
+    cpf: '12345678901',
+    perfis: [],
+  }),
+}))
+
 vi.mock('../services/definicaoPolo/listarDefinicoesPolo', () => ({
   listarDefinicoesPolo: vi.fn().mockResolvedValue({
     count: 0,
@@ -467,6 +480,29 @@ describe('RotasAplicacao', () => {
     expect(
       screen.queryByRole('heading', { name: /cadastrar servidor/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [PERMISSOES.visualizarUsuarios, false],
+    [PERMISSOES.editarUsuarios, true],
+  ])('valida a permissão %s na edição de servidor', (permissao, permitido) => {
+    definirSessaoAutenticacao({
+      token: 'eyJ-token',
+      rf: '1234567',
+      nome: 'USUARIO TESTE',
+      descricaoCargo: 'CARGO TESTE',
+      perfis: [],
+      permissoes: [permissao],
+    })
+
+    renderRotas('/editar-servidor/11111111-1111-1111-1111-111111111111')
+
+    expect(
+      screen.getByRole('navigation', { name: /mapa do site/i }),
+    ).toBeInTheDocument()
+    expect(
+      Boolean(screen.queryByRole('heading', { name: /editar servidor/i })),
+    ).toBe(permitido)
   })
 
   it('renderiza a página Cadastrar servidor na rota /cadastrar-servidor quando autenticado', async () => {

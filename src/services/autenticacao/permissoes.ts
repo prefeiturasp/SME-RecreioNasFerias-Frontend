@@ -8,6 +8,7 @@ export const PERMISSOES = {
   editarPolos: 'core.editar_polos',
   visualizarUsuarios: 'core.visualizar_usuarios',
   criarUsuarios: 'core.criar_usuarios',
+  editarUsuarios: 'core.editar_usuarios',
   visualizarInscricoesParticipantes: 'core.visualizar_inscricoes_participantes',
   criarInscricoesParticipantes: 'core.criar_inscricoes_participantes',
   editarInscricoesParticipantes: 'core.editar_inscricoes_participantes',
