@@ -217,7 +217,7 @@ export function ServidorForm({
             variant: 'success',
             description: 'Servidor atualizado com sucesso!',
           })
-          if (servidor && servidor.rf === obterPerfilUsuario()?.rf) {
+          if (servidor?.rf && servidor.rf === obterPerfilUsuario()?.rf) {
             const perfil = await obterDadosUsuarioAutenticado()
             if (perfil) definirPerfilUsuario(perfil)
             if (!perfil?.permissoes.includes(PERMISSOES.visualizarUsuarios)) {
