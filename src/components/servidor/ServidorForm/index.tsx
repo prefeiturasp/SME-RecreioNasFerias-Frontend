@@ -1,19 +1,35 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { AxiosError } from 'axios'
-import { useEffect, useRef, type ReactNode, type SubmitEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import type { FormValues } from './schema'
 import formSchema from './schema'
 
+import { AlertaErroApi } from '@/components/AlertaErroApi'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { FormField } from '@/components/ui/form-field'
 import { FormFieldEol } from '@/components/ui/form-field-eol'
+import { IndicadorCarregamento } from '@/components/IndicadorCarregamento'
+import { useGetServidor } from '@/hooks/useGetServidor'
 import { useGetServidorPorRf } from '@/hooks/useGetServidorPorRf'
 import { useGetTiposPerfil } from '@/hooks/useGetTiposPerfil'
 import { usePostServidor } from '@/hooks/usePostServidor'
+import { usePutServidor } from '@/hooks/usePutServidor'
 import { useToast } from '@/hooks/useToast'
+import {
+  definirPerfilUsuario,
+  obterDadosUsuarioAutenticado,
+  obterPerfilUsuario,
+  PERMISSOES,
+} from '@/services/autenticacao'
 import { extrairDigitos } from '@/utils/mascarasEntrada'
 
 const ROTA_SERVIDORES = '/servidores'
@@ -56,10 +72,13 @@ function rotuloObrigatorio(texto: string): ReactNode {
   )
 }
 
-export function ServidorForm() {
+export function ServidorForm({
+  servidorId,
+}: Readonly<{ servidorId?: string }>) {
   const navigate = useNavigate()
   const { dismissToast, showToast } = useToast()
   const cadastrarNovo = useRef(false)
+  const [uuidAplicado, setUuidAplicado] = useState<string>()
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -68,30 +87,60 @@ export function ServidorForm() {
 
   const consulta = useGetServidorPorRf()
   const cadastroMutation = usePostServidor()
+  const atualizacaoMutation = usePutServidor(servidorId)
+  const servidorQuery = useGetServidor(servidorId)
   const perfisQuery = useGetTiposPerfil()
+  const servidor = servidorQuery.data
   const rfSincronizado = useRef<string | null>(null)
   const cpf = useWatch({ control: form.control, name: 'cpf' })
   const valoresFormulario = useWatch({ control: form.control })
-  const salvando = cadastroMutation.isPending
+  const editando = Boolean(servidorId)
+  const gravacaoMutation = editando ? atualizacaoMutation : cadastroMutation
+  const salvando = gravacaoMutation.isPending
+  const rotuloSalvar = editando ? 'Salvar Servidor' : 'Salvar'
+
+  const aguardandoServidor =
+    servidorQuery.isFetching && !servidorQuery.isFetchedAfterMount
+
+  useEffect(() => {
+    if (
+      !servidor ||
+      aguardandoServidor ||
+      perfisQuery.isPending ||
+      uuidAplicado === servidor.uuid
+    )
+      return
+
+    form.reset({
+      rf: servidor.rf ?? '',
+      nomeCompleto: servidor.nome_completo,
+      unidadeLotacao: servidor.unidade_lotacao,
+      cargo: servidor.cargo?.descricao_cargo ?? '',
+      email: servidor.email,
+      cpf: servidor.cpf,
+      tipoPerfil: servidor.perfis[0]?.codigo ?? '',
+    })
+    setUuidAplicado(servidor.uuid)
+  }, [servidor, aguardandoServidor, perfisQuery.isPending, uuidAplicado, form])
 
   useEffect(() => {
     dismissToast(TOAST_ERRO_CADASTRO_ID)
-    if (cadastroMutation.isError) {
-      cadastroMutation.reset()
+    if (gravacaoMutation.isError) {
+      gravacaoMutation.reset()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- roda a cada alteração de qualquer campo, para limpar o erro de mutation anterior
   }, [valoresFormulario])
 
   useEffect(() => {
-    if (!cadastroMutation.error) return
+    if (!gravacaoMutation.error) return
 
     showToast({
       id: TOAST_ERRO_CADASTRO_ID,
       variant: 'destructive',
       title: 'Erro ao salvar Servidor',
-      description: detalheDoErro(cadastroMutation.error),
+      description: detalheDoErro(gravacaoMutation.error),
     })
-  }, [cadastroMutation.error, showToast])
+  }, [gravacaoMutation.error, showToast])
 
   function voltarParaListagem() {
     void navigate(ROTA_SERVIDORES)
@@ -160,6 +209,28 @@ export function ServidorForm() {
   }
 
   function onSubmit(data: FormValues) {
+    if (editando) {
+      atualizacaoMutation.mutate(data.tipoPerfil, {
+        onSuccess: async () => {
+          showToast({
+            id: 'servidor-atualizado',
+            variant: 'success',
+            description: 'Servidor atualizado com sucesso!',
+          })
+          if (servidor?.rf && servidor.rf === obterPerfilUsuario()?.rf) {
+            const perfil = await obterDadosUsuarioAutenticado()
+            if (perfil) definirPerfilUsuario(perfil)
+            if (!perfil?.permissoes.includes(PERMISSOES.visualizarUsuarios)) {
+              void navigate('/inicio')
+              return
+            }
+          }
+          voltarParaListagem()
+        },
+      })
+      return
+    }
+
     const manterNaTela = cadastrarNovo.current
 
     cadastroMutation.mutate(
@@ -185,6 +256,14 @@ export function ServidorForm() {
 
   function handleFormSubmit(event: SubmitEvent<HTMLFormElement>) {
     cadastrarNovo.current = false
+    if (editando) {
+      event.preventDefault()
+      void form.trigger('tipoPerfil').then((valido) => {
+        if (valido) onSubmit(form.getValues())
+      })
+      return
+    }
+
     void form.handleSubmit(onSubmit)(event)
   }
 
@@ -198,10 +277,22 @@ export function ServidorForm() {
     label: perfil.nome,
   }))
 
+  if (editando && (servidorQuery.isError || perfisQuery.isError)) {
+    return <AlertaErroApi erro={servidorQuery.error ?? perfisQuery.error} />
+  }
+
+  if (editando && uuidAplicado !== servidorId) {
+    return <IndicadorCarregamento mensagem="Carregando servidor..." />
+  }
+
   return (
     <form
       noValidate
-      aria-label="Formulário de cadastro de servidor"
+      aria-label={
+        editando
+          ? 'Formulário de edição de servidor'
+          : 'Formulário de cadastro de servidor'
+      }
       onSubmit={handleFormSubmit}
       className="rounded-sm bg-background p-8 shadow-card max-md:p-4"
     >
@@ -215,6 +306,7 @@ export function ServidorForm() {
             onSearch={consultarServidor}
             onChange={handleRfChange}
             isLoading={consulta.isPending}
+            readOnly={editando}
             maxLength={7}
             rotuloBusca="Registro Funcional (RF)"
           />
@@ -271,21 +363,23 @@ export function ServidorForm() {
           >
             Cancelar
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
-            onClick={salvarECadastrarNovo}
-            disabled={salvando}
-          >
-            Salvar e Cadastrar Novo
-          </Button>
+          {!editando && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9.5 rounded-sm border-brand-dark px-4 font-bold text-brand-dark hover:bg-accent hover:text-brand-dark"
+              onClick={salvarECadastrarNovo}
+              disabled={salvando}
+            >
+              Salvar e Cadastrar Novo
+            </Button>
+          )}
           <Button
             type="submit"
             className="h-9.5 rounded-sm bg-brand-dark px-4 font-bold text-background hover:bg-brand-dark-hover disabled:bg-button-primary-disabled-bg disabled:opacity-100"
             disabled={salvando}
           >
-            {salvando ? 'Salvando...' : 'Salvar'}
+            {salvando ? 'Salvando...' : rotuloSalvar}
           </Button>
         </div>
       </FieldGroup>

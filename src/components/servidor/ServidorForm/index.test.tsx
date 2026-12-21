@@ -3,6 +3,14 @@ import type {
   ServidorConsultado,
   TipoPerfilApi,
 } from '@/services/servidor/types'
+import {
+  definirPerfilUsuario,
+  limparSessaoAutenticacao,
+  obterDadosUsuarioAutenticado,
+  obterPerfilUsuario,
+  PERMISSOES,
+} from '@/services/autenticacao'
+import { api } from '@/services/api/http'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -51,6 +59,10 @@ vi.mock('@/services/servidor/cadastrarServidor', async (importOriginal) => {
   }
 })
 
+vi.mock('@/services/autenticacao/obterDadosUsuarioAutenticado', () => ({
+  obterDadosUsuarioAutenticado: vi.fn(),
+}))
+
 vi.mock('@/services/servidor/listarTiposPerfil', async (importOriginal) => {
   const actual =
     await importOriginal<
@@ -97,6 +109,10 @@ const servidorCadastrado: ServidorCadastrado = {
   perfis: [{ codigo: 'GESTOR_DICEU', nome: 'Gestor DICEU' }],
 }
 
+const obterServidorMock = vi.spyOn(api, 'get')
+const atualizarServidorMock = vi.spyOn(api, 'put')
+const urlServidor = `/api/v1/servidores/${servidorCadastrado.uuid}/`
+
 const perfis: TipoPerfilApi[] = [
   {
     id: 1,
@@ -122,20 +138,30 @@ function campoRf() {
   return screen.getByRole('textbox', { name: /registro funcional/i })
 }
 
-function renderServidorForm() {
+function renderServidorForm(
+  servidorId?: string,
+  servidorEmCache?: ServidorCadastrado,
+) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
       mutations: { retry: false },
     },
   })
+  if (servidorEmCache) {
+    queryClient.setQueryData(['servidor', servidorId], servidorEmCache)
+  }
 
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/cadastrar-servidor']}>
         <Routes>
-          <Route path="/cadastrar-servidor" element={<ServidorForm />} />
+          <Route
+            path="/cadastrar-servidor"
+            element={<ServidorForm servidorId={servidorId} />}
+          />
           <Route path="/servidores" element={<p>Listagem de servidores</p>} />
+          <Route path="/inicio" element={<p>Página inicial</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -164,13 +190,18 @@ async function escolherPerfil(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('ServidorForm', () => {
   beforeEach(() => {
+    limparSessaoAutenticacao()
     consultarServidorPorRfMock.mockReset()
     cadastrarServidorMock.mockReset()
+    obterServidorMock.mockReset()
+    atualizarServidorMock.mockReset()
     listarTiposPerfilMock.mockReset()
     toastMock.mockReset()
     dismissToastMock.mockReset()
     consultarServidorPorRfMock.mockResolvedValue(servidorConsultado)
     cadastrarServidorMock.mockResolvedValue(servidorCadastrado)
+    obterServidorMock.mockResolvedValue({ data: servidorCadastrado })
+    atualizarServidorMock.mockResolvedValue({ data: servidorCadastrado })
     listarTiposPerfilMock.mockResolvedValue(perfis)
   })
 
@@ -227,6 +258,126 @@ describe('ServidorForm', () => {
     )
     expect(screen.getByLabelText(/e-mail/i)).toHaveAttribute('readonly')
     expect(screen.getByLabelText(/cpf/i)).toHaveAttribute('readonly')
+  })
+
+  it('carrega o servidor para edição e permite alterar somente o perfil', async () => {
+    const usuario = criarUsuario()
+    renderServidorForm(servidorCadastrado.uuid, {
+      ...servidorCadastrado,
+      perfis: [{ codigo: 'ADMINISTRADOR_COCEU', nome: 'Administrador COCEU' }],
+    })
+
+    expect(
+      await screen.findByDisplayValue(servidorCadastrado.nome_completo),
+    ).toBeInTheDocument()
+    expect(campoRf()).toHaveValue(servidorCadastrado.rf)
+    expect(obterServidorMock).toHaveBeenCalledWith(urlServidor)
+    const campos = screen.getAllByRole('textbox')
+    expect(campos).toHaveLength(6)
+    for (const campo of campos) expect(campo).toHaveAttribute('readonly')
+    expect(
+      screen.getByRole('button', { name: /consultar registro funcional/i }),
+    ).toBeDisabled()
+    expect(screen.getByLabelText(/cpf/i)).toHaveValue('123.***.***-01')
+    expect(
+      screen.queryByRole('button', { name: 'Salvar e Cadastrar Novo' }),
+    ).not.toBeInTheDocument()
+
+    const perfil = screen.getByRole('combobox', { name: /tipo de perfil/i })
+    await waitFor(() => expect(perfil).toHaveTextContent('Gestor DICEU'))
+    await usuario.click(perfil)
+    await usuario.click(
+      screen.getByRole('option', { name: 'Administrador COCEU' }),
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+
+    expect(
+      await screen.findByText('Listagem de servidores'),
+    ).toBeInTheDocument()
+    expect(atualizarServidorMock).toHaveBeenCalledWith(urlServidor, {
+      tipo_perfil: 'ADMINISTRADOR_COCEU',
+    })
+    expect(consultarServidorPorRfMock).not.toHaveBeenCalled()
+    expect(cadastrarServidorMock).not.toHaveBeenCalled()
+    expect(toastMock).toHaveBeenCalledWith({
+      id: 'servidor-atualizado',
+      variant: 'success',
+      description: 'Servidor atualizado com sucesso!',
+    })
+  })
+
+  it('valida somente o perfil na edição de servidor com dados cadastrais incompletos', async () => {
+    const usuario = criarUsuario()
+    obterServidorMock.mockResolvedValue({
+      data: { ...servidorCadastrado, cargo: null, perfis: [] },
+    })
+    renderServidorForm(servidorCadastrado.uuid)
+    await screen.findByDisplayValue(servidorCadastrado.nome_completo)
+
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+    expect(
+      await screen.findByText('Este campo é obrigatório.'),
+    ).toBeInTheDocument()
+    expect(atualizarServidorMock).not.toHaveBeenCalled()
+
+    await escolherPerfil(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+    expect(
+      await screen.findByText('Listagem de servidores'),
+    ).toBeInTheDocument()
+    expect(atualizarServidorMock).toHaveBeenCalledWith(urlServidor, {
+      tipo_perfil: 'GESTOR_DICEU',
+    })
+  })
+
+  it('atualiza a sessão ao alterar o próprio perfil e perder acesso aos servidores', async () => {
+    const usuario = criarUsuario()
+    const perfilAtual = {
+      rf: servidorCadastrado.rf,
+      nome: servidorCadastrado.nome_completo,
+      descricaoCargo: 'Coordenadora Pedagógica',
+      perfis: ['ADMINISTRADOR_COCEU'],
+      permissoes: [PERMISSOES.visualizarUsuarios, PERMISSOES.editarUsuarios],
+    }
+    const novoPerfil = {
+      ...perfilAtual,
+      perfis: ['GESTOR_CODAE'],
+      permissoes: [PERMISSOES.visualizarPolos],
+    }
+    definirPerfilUsuario(perfilAtual)
+    vi.mocked(obterDadosUsuarioAutenticado).mockResolvedValue(novoPerfil)
+    obterServidorMock.mockResolvedValue({
+      data: {
+        ...servidorCadastrado,
+        perfis: [
+          { codigo: 'ADMINISTRADOR_COCEU', nome: 'Administrador COCEU' },
+        ],
+      },
+    })
+    listarTiposPerfilMock.mockResolvedValue([
+      ...perfis,
+      {
+        id: 3,
+        codigo: 'GESTOR_CODAE',
+        nome: 'Gestor CODAE',
+        descricao: '',
+        permissoes: [],
+      },
+    ])
+    renderServidorForm(servidorCadastrado.uuid)
+
+    await screen.findByDisplayValue(servidorCadastrado.nome_completo)
+    await usuario.click(
+      screen.getByRole('combobox', { name: /tipo de perfil/i }),
+    )
+    await usuario.click(screen.getByRole('option', { name: 'Gestor CODAE' }))
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+
+    expect(await screen.findByText('Página inicial')).toBeInTheDocument()
+    expect(atualizarServidorMock).toHaveBeenCalledWith(urlServidor, {
+      tipo_perfil: 'GESTOR_CODAE',
+    })
+    expect(obterPerfilUsuario()).toEqual(novoPerfil)
   })
 
   it('limita o RF a 7 dígitos e descarta letras', async () => {
