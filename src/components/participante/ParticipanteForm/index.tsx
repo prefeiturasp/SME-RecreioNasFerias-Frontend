@@ -24,10 +24,7 @@ import { InformacoesBasicas } from './InformacoesBasicas'
 import { InformacoesPorGrupo } from './InformacoesPorGrupo'
 import { SecaoFormulario } from './SecaoFormulario'
 import type { FormValues } from './schema'
-import formSchema, {
-  aceitouTermoLgpdBase,
-  formSchemaRascunho,
-} from './schema'
+import formSchema, { aceitouTermoLgpdBase, formSchemaRascunho } from './schema'
 
 import { BlocoTexto } from '@/components/BlocoTexto'
 import { IndicadorCarregamento } from '@/components/IndicadorCarregamento'
@@ -66,6 +63,8 @@ function impedirBlurAntesDoClique(evento: MouseEvent<HTMLButtonElement>) {
 }
 
 const CAMPOS_DO_PARTICIPANTE_VAZIOS: Partial<FormValues> = {
+  participanteMigranteSemCPF: false,
+  registroNacionalMigratorio: '',
   nomeCompleto: '',
   dataNascimento: '',
   nomeResponsavel: '',
@@ -179,6 +178,8 @@ export function ParticipanteForm({
     defaultValues: {
       grupo: '',
       tipoEstudante: '',
+      participanteMigranteSemCPF: false,
+      registroNacionalMigratorio: '',
       codigoEol: '',
       cpf: '',
       cpf_participante: '',
@@ -528,8 +529,7 @@ export function ParticipanteForm({
     )
     form.reset(dados)
     const participanteDaRede =
-      dados.tipoEstudante === TIPO_ESTUDANTE_REDE &&
-      dados.nomeCompleto.trim()
+      dados.tipoEstudante === TIPO_ESTUDANTE_REDE && dados.nomeCompleto.trim()
         ? dados
         : null
     setCodigoEolSincronizado(participanteDaRede?.codigoEol || null)
@@ -736,14 +736,11 @@ export function ParticipanteForm({
     })
 
     try {
-      await form.handleSubmit(
-        () => {
-          setAcaoPendente(acao)
-          form.setValue('aceitouTermoLgpd', false)
-          setModalTermoLgpdAberto(true)
-        },
-        expandirSecoesComErros,
-      )()
+      await form.handleSubmit(() => {
+        setAcaoPendente(acao)
+        form.setValue('aceitouTermoLgpd', false)
+        setModalTermoLgpdAberto(true)
+      }, expandirSecoesComErros)()
     } finally {
       schemaEnvio.current = schemaComConsentimento
     }
@@ -797,6 +794,7 @@ export function ParticipanteForm({
               <InformacoesBasicas
                 control={form.control}
                 setValue={form.setValue}
+                trigger={form.trigger}
                 grupo={grupo}
                 tipoTravado={tipoTravado}
                 camposLiberados={camposLiberados}
@@ -865,9 +863,7 @@ export function ParticipanteForm({
                 aberta={termoLgpdAberto}
                 aoMudarAbertura={setTermoLgpdAberto}
               >
-                <DeclaracaoConsentimentoLGPD
-                  control={form.control}
-                />
+                <DeclaracaoConsentimentoLGPD control={form.control} />
               </SecaoFormulario>
             )}
           </div>

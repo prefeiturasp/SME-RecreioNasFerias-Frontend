@@ -34,6 +34,8 @@ const campoObrigatorio = z.string().trim().min(1, 'Este campo é obrigatório.')
 const formSchemaBase = z.object({
   grupo: campoObrigatorio,
   tipoEstudante: campoObrigatorio,
+  participanteMigranteSemCPF: z.boolean(),
+  registroNacionalMigratorio: z.string(),
   codigoEol: z.string(),
   cpf: z.string().regex(/^(\d{11})?$/, 'Informe um CPF válido.'),
   cpf_participante: z
@@ -108,7 +110,9 @@ function validarEstudanteExterno(
   adicionarCampoObrigatorio: AdicionarCampoObrigatorio,
 ) {
   if (!dados.cpf_participante) {
-    adicionarCampoObrigatorio('cpf_participante')
+    if (!dados.participanteMigranteSemCPF) {
+      adicionarCampoObrigatorio('cpf_participante')
+    }
   } else if (!validarCpf(dados.cpf_participante)) {
     adicionarCampoObrigatorio('cpf_participante', 'Informe um CPF válido.')
   }

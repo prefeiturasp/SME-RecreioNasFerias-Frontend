@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { Control, UseFormSetValue } from 'react-hook-form'
+import type { Control, UseFormSetValue, UseFormTrigger } from 'react-hook-form'
 import { useWatch } from 'react-hook-form'
 import type { FormValues } from '../schema'
 import { Card, CardContent } from '@/components/ui/card'
@@ -13,6 +13,7 @@ import {
   CPFParticipanteEstudanteExterno,
   CPFResponsavelEstudanteExterno,
   DataNascimentoEstudanteExterno,
+  ParticipanteMigranteSemCPF,
 } from './InformacoesBasicasEstudanteExterno'
 import { formatarDataBr } from '@/lib/formatarPeriodo'
 import { useToast } from '@/hooks/useToast'
@@ -21,6 +22,7 @@ import { aplicarMascaraCpf, validarCpf } from '@/utils/mascarasEntrada'
 type InformacoesBasicasProps = {
   control: Control<FormValues>
   setValue: UseFormSetValue<FormValues>
+  trigger: UseFormTrigger<FormValues>
   grupo: string
   tipoTravado: boolean
   camposLiberados: boolean
@@ -131,6 +133,7 @@ function CamposNascimentoECpf({
 export function InformacoesBasicas({
   control,
   setValue,
+  trigger,
   grupo,
   tipoTravado,
   camposLiberados,
@@ -234,12 +237,20 @@ export function InformacoesBasicas({
               aoMudarCpf={aoMudarCpf}
             />
           ) : (
-            <CPFParticipanteEstudanteExterno
-              control={control}
-              setValue={setValue}
-              cpfDaInscricao={cpfParticipanteDaInscricao}
-              readOnly={identificacaoBloqueada}
-            />
+            <>
+              <ParticipanteMigranteSemCPF
+                control={control}
+                setValue={setValue}
+                trigger={trigger}
+              />
+
+              <CPFParticipanteEstudanteExterno
+                control={control}
+                setValue={setValue}
+                cpfDaInscricao={cpfParticipanteDaInscricao}
+                readOnly={identificacaoBloqueada}
+              />
+            </>
           )}
 
           <FormField

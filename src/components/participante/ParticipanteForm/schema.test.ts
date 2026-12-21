@@ -9,6 +9,8 @@ import {
 const vazio = {
   grupo: '',
   tipoEstudante: '',
+  participanteMigranteSemCPF: false,
+  registroNacionalMigratorio: '',
   codigoEol: '',
   cpf: '',
   cpf_participante: '',
@@ -336,6 +338,45 @@ describe('ParticipanteForm schema', () => {
     )
     expect(caminhosDosErros).not.toContain('codigoEol')
     expect(caminhosDosErros).toContain('cpf')
+  })
+
+  it.each([
+    ['rascunho', formSchemaRascunho, rascunhoExterno],
+    [
+      'inscrição completa',
+      formSchema,
+      {
+        ...vazio,
+        ...externoProntoParaFinalizar,
+        tipoEscola: 'ESTADUAL',
+      },
+    ],
+  ] as const)(
+    'permite CPF vazio para participante migrante sem CPF em %s',
+    (_acao, schema, dados) => {
+      const resultado = schema.safeParse({
+        ...dados,
+        participanteMigranteSemCPF: true,
+        cpf_participante: '',
+      })
+
+      expect(resultado.success).toBe(true)
+    },
+  )
+
+  it('continua validando o CPF quando preenchido para participante migrante sem CPF', () => {
+    const resultado = formSchemaRascunho.safeParse({
+      ...rascunhoExterno,
+      participanteMigranteSemCPF: true,
+      cpf_participante: '123',
+    })
+
+    expect(resultado.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['cpf_participante'],
+        message: 'Informe um CPF válido.',
+      }),
+    )
   })
 
   it.each(['codigoEol', 'cpf'] as const)(
