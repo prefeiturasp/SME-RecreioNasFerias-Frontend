@@ -147,6 +147,10 @@ export function ParticipanteForm({
     inscricaoId,
   )
   const consultaCpf = useGetParticipanteCpf(cpfConsulta)
+  const estudantesCpf = useMemo(
+    () => consultaCpf.data ?? [],
+    [consultaCpf.data],
+  )
   const [origemConsulta, setOrigemConsulta] = useState<
     'codigoEol' | 'cpf' | null
   >(null)
@@ -171,6 +175,12 @@ export function ParticipanteForm({
   const cpfDesabilitado = useMemo(
     () => origemConsulta === 'codigoEol',
     [origemConsulta],
+  )
+  const consultandoCpf = useMemo(
+    () =>
+      consultaCpf.isFetching ||
+      (origemConsulta === 'cpf' && consultaParticipante.isFetching),
+    [consultaCpf.isFetching, consultaParticipante.isFetching, origemConsulta],
   )
   const form = useForm<FormValues>({
     resolver: (valores, contexto, opcoes) =>
@@ -450,6 +460,10 @@ export function ParticipanteForm({
     const cpfAlteradoAposConsulta =
       cpfSincronizado !== null && valor !== cpfSincronizado
 
+    if (cpfConsulta && valor !== cpfConsulta) {
+      setCodigoEolConsulta(undefined)
+    }
+
     if (cpfAlteradoAposConsulta) {
       limparCamposDoParticipante('', valor)
       form.setValue('dreCodigoEol', '')
@@ -544,22 +558,38 @@ export function ParticipanteForm({
   ])
 
   useEffect(() => {
-    if (!codigoEolConsulta || buscaVigente.current !== 'codigoEol') return
+    if (!codigoEolConsulta) return
     if (consultaParticipante.isFetching) return
-    if (!consultaAindaVale('codigoEol', codigoEolConsulta)) return
+
+    const origem = buscaVigente.current
+    if (origem === 'codigoEol') {
+      if (!consultaAindaVale('codigoEol', codigoEolConsulta)) return
+    } else if (origem === 'cpf') {
+      if (!cpfConsulta || !consultaAindaVale('cpf', cpfConsulta)) return
+    } else {
+      return
+    }
 
     if (consultaParticipante.isError) {
-      limparCamposDoParticipante(codigoEolConsulta, '')
+      if (origem === 'cpf') {
+        limparCamposDoParticipante('', cpfConsulta)
+      } else {
+        limparCamposDoParticipante(codigoEolConsulta, '')
+      }
       return
     }
 
     if (!consultaParticipante.data) return
 
-    preencherComParticipante(consultaParticipante.data, form.getValues('cpf'))
-    setCpfSincronizado(null)
+    preencherComParticipante(
+      consultaParticipante.data,
+      origem === 'cpf' ? cpfConsulta : form.getValues('cpf'),
+    )
+    setCpfSincronizado(origem === 'cpf' ? (cpfConsulta ?? null) : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as funções só usam form e setters estáveis; incluí-las reexecutaria o efeito a cada render
   }, [
     codigoEolConsulta,
+    cpfConsulta,
     consultaParticipante.data,
     consultaParticipante.dataUpdatedAt,
     consultaParticipante.errorUpdatedAt,
@@ -574,17 +604,17 @@ export function ParticipanteForm({
 
     if (consultaCpf.isError) {
       limparCamposDoParticipante('', cpfConsulta)
+      setCodigoEolConsulta(undefined)
       return
     }
 
-    if (!consultaCpf.data) return
+    if (estudantesCpf.length !== 1) return
 
-    preencherComParticipante(consultaCpf.data, cpfConsulta)
-    setCpfSincronizado(cpfConsulta)
+    setCodigoEolConsulta(estudantesCpf[0].codigo_eol)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as funções só usam form e setters estáveis; incluí-las reexecutaria o efeito a cada render
   }, [
     cpfConsulta,
-    consultaCpf.data,
+    estudantesCpf,
     consultaCpf.dataUpdatedAt,
     consultaCpf.errorUpdatedAt,
     consultaCpf.isFetching,
@@ -805,7 +835,7 @@ export function ParticipanteForm({
                 tiposEstudante={tiposEstudante}
                 grupos={grupos}
                 consultandoCodigoEol={consultaParticipante.isFetching}
-                consultandoCpf={consultaCpf.isFetching}
+                consultandoCpf={consultandoCpf}
                 onBuscarCodigoEol={consultarParticipante}
                 aoMudarCodigoEol={aoMudarCodigoEol}
                 onBuscarCpf={consultarPorCpf}

@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
+  EstudanteCpf,
   InscricaoDetalhe,
   ParticipanteEol,
   ValoresChoicesInscricao,
@@ -177,6 +178,30 @@ vi.mock(
 vi.mock('@/hooks/useToast', () => ({
   useToast: () => ({ showToast: showToastMock, dismissToast: vi.fn() }),
 }))
+
+const estudanteCpfExemplo: EstudanteCpf = {
+  codigo_eol: participanteEolExemplo.codigo_eol,
+  nome_participante: participanteEolExemplo.nome_participante,
+  data_nascimento: participanteEolExemplo.data_nascimento,
+  inscricao_uuid: null,
+  status: null,
+  situacao: 'Disponível para inscrição',
+  selecionavel: true,
+}
+
+function mockConsultaCpfComParticipante(
+  participante: ParticipanteEol = participanteEolExemplo,
+) {
+  obterParticipanteCpfMock.mockResolvedValue([
+    {
+      ...estudanteCpfExemplo,
+      codigo_eol: participante.codigo_eol,
+      nome_participante: participante.nome_participante,
+      data_nascimento: participante.data_nascimento,
+    },
+  ])
+  obterParticipanteEolMock.mockResolvedValue(participante)
+}
 
 const inscricaoDetalheExemplo: InscricaoDetalhe = {
   uuid: 'inscricao-1',
@@ -470,7 +495,7 @@ describe('ParticipanteForm', () => {
     listarPolosElegiveisMock.mockResolvedValue([])
     listarValoresChoicesMock.mockResolvedValue(valoresChoicesExemplo)
     obterParticipanteEolMock.mockResolvedValue(participanteEolVazio)
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolVazio)
+    obterParticipanteCpfMock.mockResolvedValue([])
     checarDuplicidadeInscricaoEstudanteExternoMock.mockResolvedValue({})
     cadastrarInscricaoMock.mockResolvedValue({
       status: 'RASCUNHO',
@@ -637,9 +662,7 @@ describe('ParticipanteForm', () => {
     )
     const dialogo = await screen.findByRole('dialog')
 
-    await usuario.click(
-      within(dialogo).getByRole('button', { name: /close/i }),
-    )
+    await usuario.click(within(dialogo).getByRole('button', { name: /close/i }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -878,7 +901,7 @@ describe('ParticipanteForm', () => {
 
   it('envia CPF do participante vazio para estudante da rede', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
+    mockConsultaCpfComParticipante()
     renderFormulario()
 
     await escolherGrupo(usuario, ROTULO_QUATRO_A_14)
@@ -1474,7 +1497,7 @@ describe('ParticipanteForm', () => {
 
   it('preenche os campos com o retorno da consulta pelo CPF do responsável', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
+    mockConsultaCpfComParticipante()
     renderFormulario()
 
     await escolherGrupo(usuario, 'Berçário I')
@@ -1487,6 +1510,7 @@ describe('ParticipanteForm', () => {
 
     await waitFor(() => {
       expect(obterParticipanteCpfMock).toHaveBeenCalledWith('12345678901')
+      expect(obterParticipanteEolMock).toHaveBeenCalledWith('123456')
       expect(
         screen.getByLabelText(/nome completo do\(a\) participante/i),
       ).toHaveValue('ANNA JULIA ARAUJO SA')
@@ -1519,7 +1543,7 @@ describe('ParticipanteForm', () => {
 
   it('salva a inscrição preenchida pela consulta do CPF sem consultar de novo', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
+    mockConsultaCpfComParticipante()
     listarDresMock.mockResolvedValue([
       {
         codigo_dre: '108100',
@@ -1594,7 +1618,7 @@ describe('ParticipanteForm', () => {
 
   it('impede finalizar após consulta por CPF com campos obrigatórios vazios', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue({
+    mockConsultaCpfComParticipante({
       ...participanteEolExemplo,
       telefone_contato_1: '',
       email: '',
@@ -1623,7 +1647,7 @@ describe('ParticipanteForm', () => {
 
   it('mantém o erro de CPF incompleto ao salvar depois da consulta', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
+    mockConsultaCpfComParticipante()
     renderFormulario()
 
     await escolherGrupo(usuario, 'Berçário I')
@@ -1654,7 +1678,7 @@ describe('ParticipanteForm', () => {
 
   it('consulta o CPF do responsável ao sair do campo', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
+    mockConsultaCpfComParticipante()
     renderFormulario()
 
     await escolherGrupo(usuario, 'Berçário I')
@@ -1680,8 +1704,9 @@ describe('ParticipanteForm', () => {
 
   it('exibe o detalhe da consulta do CPF em toast e limpa os demais campos', async () => {
     const usuario = userEvent.setup()
+    mockConsultaCpfComParticipante()
     obterParticipanteCpfMock
-      .mockResolvedValueOnce(participanteEolExemplo)
+      .mockResolvedValueOnce([estudanteCpfExemplo])
       .mockRejectedValueOnce({
         response: {
           data: {
@@ -1734,7 +1759,7 @@ describe('ParticipanteForm', () => {
 
   it('limpa os dados do participante quando o CPF deixa de corresponder à consulta', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
+    mockConsultaCpfComParticipante()
     listarDresMock.mockResolvedValue([
       {
         codigo_dre: '108100',
@@ -1826,7 +1851,7 @@ describe('ParticipanteForm', () => {
 
   it('preenche automaticamente o código EOL ao informar o CPF do responsável', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue(participanteEolExemplo)
+    mockConsultaCpfComParticipante()
     renderFormulario()
 
     await escolherGrupo(usuario, 'Berçário I')
@@ -1850,7 +1875,7 @@ describe('ParticipanteForm', () => {
     })
     expect(codigoEol).toHaveValue('123456')
     expect(codigoEol).toHaveAttribute('readonly')
-    expect(obterParticipanteEolMock).not.toHaveBeenCalled()
+    expect(obterParticipanteEolMock).toHaveBeenCalledWith('123456')
 
     await usuario.clear(cpf)
 
@@ -1860,13 +1885,17 @@ describe('ParticipanteForm', () => {
 
   it('preenche o código EOL vazio quando a consulta do CPF responde', async () => {
     const usuario = userEvent.setup()
-    let concluirCpf: (participante: ParticipanteEol) => void = () => {}
+    let concluirCpf: (estudantes: EstudanteCpf[]) => void = () => {}
     obterParticipanteCpfMock.mockImplementation(
       () =>
         new Promise((resolve) => {
           concluirCpf = resolve
         }),
     )
+    obterParticipanteEolMock.mockResolvedValue({
+      ...participanteEolExemplo,
+      nome_participante: 'ALUNO DO CPF',
+    })
     renderFormulario()
 
     await escolherGrupo(usuario, 'Berçário I')
@@ -1889,13 +1918,16 @@ describe('ParticipanteForm', () => {
     expect(obterParticipanteEolMock).not.toHaveBeenCalled()
 
     await act(async () => {
-      concluirCpf({
-        ...participanteEolExemplo,
-        nome_participante: 'ALUNO DO CPF',
-      })
+      concluirCpf([
+        {
+          ...estudanteCpfExemplo,
+          nome_participante: 'ALUNO DO CPF',
+        },
+      ])
     })
 
     await waitFor(() => {
+      expect(obterParticipanteEolMock).toHaveBeenCalledWith('123456')
       expect(
         screen.getByLabelText(/nome completo do\(a\) participante/i),
       ).toHaveValue('ALUNO DO CPF')
@@ -1906,7 +1938,7 @@ describe('ParticipanteForm', () => {
 
   it('ignora o retorno do CPF quando o campo já foi alterado', async () => {
     const usuario = userEvent.setup()
-    let concluirCpf: (participante: ParticipanteEol) => void = () => {}
+    let concluirCpf: (estudantes: EstudanteCpf[]) => void = () => {}
     obterParticipanteCpfMock.mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -1927,7 +1959,7 @@ describe('ParticipanteForm', () => {
     await usuario.type(cpf, '{Backspace}')
 
     await act(async () => {
-      concluirCpf(participanteEolExemplo)
+      concluirCpf([estudanteCpfExemplo])
     })
 
     expect(
@@ -2908,7 +2940,7 @@ describe('ParticipanteForm', () => {
 
   it('atualiza o segundo telefone da edição ao consultar por CPF', async () => {
     const usuario = userEvent.setup()
-    obterParticipanteCpfMock.mockResolvedValue({
+    mockConsultaCpfComParticipante({
       ...participanteEolExemplo,
       telefone_contato_2: '11922223333',
     })

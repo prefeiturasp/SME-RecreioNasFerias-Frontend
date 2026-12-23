@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/http'
 import { obterParticipanteCpf } from './obterParticipanteCpf'
-import type { ParticipanteEol } from './types'
+import type { EstudanteCpf } from './types'
 
 vi.mock('../api/http', () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
@@ -9,40 +9,37 @@ vi.mock('../api/http', () => ({
 
 const apiGetMock = vi.mocked(api.get)
 
-const participanteEolExemplo: ParticipanteEol = {
-  codigo_eol: '6034178',
-  nome_participante: 'ANNA JULIA ARAUJO SA',
-  data_nascimento: '2013-10-16',
-  responsavel_nome: 'SAMARA LIMA ARAUJO',
-  responsavel_nome_social: '',
-  cep: '08411-010',
-  logradouro: 'DA PASSAGEM FUNDA',
-  tipo_logradouro: 'Rua',
-  numero: '72',
-  complemento: '',
-  bairro: 'VILA SANTA CRUZ ZONA LESTE',
-  cidade: 'SAO PAULO',
-  telefone_contato_1: '',
-  telefone_contato_2: '',
-  email: '',
-  nome_turma: '7C',
-  ano: '7',
-  unidade_educacional: 'EMEF - EMEF Professora Teste',
-  unidade_educacional_codigo_eol: '094633',
-  unidade_educacional_tipo: 'EMEF',
-  idade: 13,
-}
+const estudantesCpfExemplo: EstudanteCpf[] = [
+  {
+    codigo_eol: '6034178',
+    nome_participante: 'ANNA JULIA ARAUJO SA',
+    data_nascimento: '2013-10-16',
+    inscricao_uuid: null,
+    status: null,
+    situacao: 'Disponível para inscrição',
+    selecionavel: true,
+  },
+  {
+    codigo_eol: '7000001',
+    nome_participante: 'OUTRO ALUNO',
+    data_nascimento: '2013-10-16',
+    inscricao_uuid: '11111111-1111-1111-1111-111111111111',
+    status: 'RASCUNHO',
+    situacao: 'Inscrição Rascunho',
+    selecionavel: false,
+  },
+]
 
 describe('obterParticipanteCpf', () => {
   beforeEach(() => {
     apiGetMock.mockReset()
   })
 
-  it('busca o participante pelo CPF do responsável e devolve a resposta da API', async () => {
-    apiGetMock.mockResolvedValue({ data: participanteEolExemplo })
+  it('busca os estudantes pelo CPF do responsável e devolve a lista da API', async () => {
+    apiGetMock.mockResolvedValue({ data: estudantesCpfExemplo })
 
     await expect(obterParticipanteCpf('12345678901')).resolves.toEqual(
-      participanteEolExemplo,
+      estudantesCpfExemplo,
     )
 
     expect(apiGetMock).toHaveBeenCalledTimes(1)
