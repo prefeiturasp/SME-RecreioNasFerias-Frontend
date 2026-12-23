@@ -19,9 +19,7 @@ export function ModalAlterarStatusServidor({
 }>) {
   const inativando = acao === 'inativar'
   let rotuloBotao = 'Ativar Servidor'
-  if (atualizando) {
-    rotuloBotao = 'Atualizando...'
-  } else if (inativando) {
+  if (inativando) {
     rotuloBotao = 'Inativar Servidor'
   }
 
@@ -47,7 +45,9 @@ export function ModalAlterarStatusServidor({
           <Button
             type="button"
             className={`h-9.5 min-w-28 rounded-sm px-4 py-0 ${
-              inativando ? 'bg-destructive text-white hover:bg-destructive/90' : ''
+              inativando
+                ? 'bg-destructive text-white hover:bg-destructive/90'
+                : ''
             }`}
             variant={inativando ? 'destructive' : 'default'}
             onClick={onConfirm}

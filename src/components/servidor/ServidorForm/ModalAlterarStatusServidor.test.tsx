@@ -62,34 +62,11 @@ describe('ModalAlterarStatusServidor', () => {
       within(dialogo).getByRole('button', { name: 'Inativar Servidor' }),
     ).toHaveAttribute('data-variant', 'destructive')
 
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
-
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(onConfirm).not.toHaveBeenCalled()
-  })
-
-  it('desabilita a confirmação e exibe o estado de atualização', async () => {
-    const usuario = userEvent.setup()
-    const onOpenChange = vi.fn()
-    const onConfirm = vi.fn()
-    render(
-      <ModalAlterarStatusServidor
-        aberto
-        acao="inativar"
-        atualizando
-        onOpenChange={onOpenChange}
-        onConfirm={onConfirm}
-      />,
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: 'Cancelar' }),
     )
 
-    const dialogo = screen.getByRole('dialog')
-    const botaoAtualizar = within(dialogo).getByRole('button', {
-      name: 'Atualizando...',
-    })
-    expect(botaoAtualizar).toBeDisabled()
-
-    await usuario.click(botaoAtualizar)
-
+    expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onConfirm).not.toHaveBeenCalled()
   })
 })
