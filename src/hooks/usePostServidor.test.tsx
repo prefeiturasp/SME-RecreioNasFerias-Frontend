@@ -29,6 +29,7 @@ const servidorCadastrado: ServidorCadastrado = {
   nome_completo: 'ANA SILVA',
   email: 'ana@example.org',
   cpf: '12345678901',
+  is_active: true,
   unidade_lotacao: 'COCEU',
   cargo: null,
   perfis: [{ codigo: 'GESTOR_DICEU', nome: 'Gestor DICEU' }],

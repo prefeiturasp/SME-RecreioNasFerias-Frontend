@@ -20,6 +20,7 @@ const respostaCadastroExemplo: ServidorCadastrado = {
   nome_completo: 'ANA SILVA',
   email: 'ana@example.org',
   cpf: '12345678901',
+  is_active: true,
   unidade_lotacao: 'COCEU',
   cargo: {
     uuid: '11111111-1111-1111-1111-111111111111',

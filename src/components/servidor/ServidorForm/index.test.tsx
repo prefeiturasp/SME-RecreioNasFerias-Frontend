@@ -365,6 +365,18 @@ describe('ServidorForm', () => {
     expect(screen.getByText('Inativo')).toBeInTheDocument()
   })
 
+  it('mantém sem máscara um CPF curto carregado na edição', async () => {
+    const servidorCpfCurto = {
+      ...servidorCadastrado,
+      cpf: '1234',
+    }
+    obterServidorMock.mockResolvedValueOnce({ data: servidorCpfCurto })
+    renderServidorForm(servidorCadastrado.uuid, servidorCpfCurto)
+
+    expect(await screen.findByDisplayValue('1234')).toBeInTheDocument()
+    expect(screen.getByLabelText(/cpf/i)).toHaveValue('1234')
+  })
+
   it('confirma reativação com o botão primário e textos dinâmicos', async () => {
     const usuario = criarUsuario()
     obterServidorMock.mockResolvedValueOnce({
@@ -482,6 +494,75 @@ describe('ServidorForm', () => {
       tipo_perfil: 'GESTOR_CODAE',
     })
     expect(obterPerfilUsuario()).toEqual(novoPerfil)
+  })
+
+  it('volta à listagem quando o próprio usuário mantém acesso aos servidores', async () => {
+    const usuario = criarUsuario()
+    const perfilAtual = {
+      rf: servidorCadastrado.rf,
+      nome: servidorCadastrado.nome_completo,
+      descricaoCargo: 'Coordenadora Pedagógica',
+      perfis: ['ADMINISTRADOR_COCEU'],
+      permissoes: [PERMISSOES.visualizarUsuarios, PERMISSOES.editarUsuarios],
+    }
+    const novoPerfil = {
+      ...perfilAtual,
+      perfis: ['GESTOR_DICEU'],
+      permissoes: [PERMISSOES.visualizarUsuarios],
+    }
+    definirPerfilUsuario(perfilAtual)
+    vi.mocked(obterDadosUsuarioAutenticado).mockResolvedValueOnce(novoPerfil)
+    obterServidorMock.mockResolvedValue({
+      data: {
+        ...servidorCadastrado,
+        perfis: [
+          { codigo: 'ADMINISTRADOR_COCEU', nome: 'Administrador COCEU' },
+        ],
+      },
+    })
+    renderServidorForm(servidorCadastrado.uuid)
+
+    await screen.findByDisplayValue(servidorCadastrado.nome_completo)
+    await usuario.click(
+      screen.getByRole('combobox', { name: /tipo de perfil/i }),
+    )
+    await usuario.click(screen.getByRole('option', { name: 'Gestor DICEU' }))
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+
+    expect(await screen.findByText('Listagem de servidores')).toBeInTheDocument()
+    expect(obterPerfilUsuario()).toEqual(novoPerfil)
+  })
+
+  it('redireciona ao início quando não carrega o perfil atualizado', async () => {
+    const usuario = criarUsuario()
+    const perfilAtual = {
+      rf: servidorCadastrado.rf,
+      nome: servidorCadastrado.nome_completo,
+      descricaoCargo: 'Coordenadora Pedagógica',
+      perfis: ['ADMINISTRADOR_COCEU'],
+      permissoes: [PERMISSOES.visualizarUsuarios, PERMISSOES.editarUsuarios],
+    }
+    definirPerfilUsuario(perfilAtual)
+    vi.mocked(obterDadosUsuarioAutenticado).mockResolvedValueOnce(null)
+    obterServidorMock.mockResolvedValue({
+      data: {
+        ...servidorCadastrado,
+        perfis: [
+          { codigo: 'ADMINISTRADOR_COCEU', nome: 'Administrador COCEU' },
+        ],
+      },
+    })
+    renderServidorForm(servidorCadastrado.uuid)
+
+    await screen.findByDisplayValue(servidorCadastrado.nome_completo)
+    await usuario.click(
+      screen.getByRole('combobox', { name: /tipo de perfil/i }),
+    )
+    await usuario.click(screen.getByRole('option', { name: 'Gestor DICEU' }))
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+
+    expect(await screen.findByText('Página inicial')).toBeInTheDocument()
+    expect(obterDadosUsuarioAutenticado).toHaveBeenCalled()
   })
 
   it('limita o RF a 7 dígitos e descarta letras', async () => {
@@ -610,6 +691,29 @@ describe('ServidorForm', () => {
     expect(
       await screen.findByText('Listagem de servidores'),
     ).toBeInTheDocument()
+  })
+
+  it('exibe o estado de salvamento enquanto o cadastro está pendente', async () => {
+    const usuario = criarUsuario()
+    let concluirCadastro: ((servidor: ServidorCadastrado) => void) | undefined
+    cadastrarServidorMock.mockImplementationOnce(
+      () =>
+        new Promise<ServidorCadastrado>((resolve) => {
+          concluirCadastro = resolve
+        }),
+    )
+    renderServidorForm()
+
+    await consultarServidor(usuario)
+    await escolherPerfil(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'Salvando...' }),
+    ).toBeDisabled()
+
+    concluirCadastro?.(servidorCadastrado)
+    expect(await screen.findByText('Listagem de servidores')).toBeInTheDocument()
   })
 
   it('salva e limpa o formulário para um novo cadastro', async () => {
