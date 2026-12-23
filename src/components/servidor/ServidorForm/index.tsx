@@ -13,7 +13,6 @@ import type { FormValues } from './schema'
 import formSchema from './schema'
 
 import { AlertaErroApi } from '@/components/AlertaErroApi'
-import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/button'
 import { FieldGroup } from '@/components/ui/field'
 import { FormField } from '@/components/ui/form-field'
@@ -21,6 +20,10 @@ import { FormFieldEol } from '@/components/ui/form-field-eol'
 import { IndicadorCarregamento } from '@/components/IndicadorCarregamento'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import {
+  ModalAlterarStatusServidor,
+  type AcaoStatusServidor,
+} from './ModalAlterarStatusServidor'
 import { useGetServidor } from '@/hooks/useGetServidor'
 import { useGetServidorPorRf } from '@/hooks/useGetServidorPorRf'
 import { useGetTiposPerfil } from '@/hooks/useGetTiposPerfil'
@@ -35,14 +38,11 @@ import {
   PERMISSOES,
 } from '@/services/autenticacao'
 import { extrairDigitos } from '@/utils/mascarasEntrada'
-import { DialogDescription } from '@/components/ui/dialog'
 
 const ROTA_SERVIDORES = '/servidores'
 const TOAST_ERRO_CADASTRO_ID = 'erro-cadastro-servidor'
 const TOAST_CONSULTA_ID = 'consulta-servidor'
 const TOAST_SUCESSO_ID = 'servidor-cadastrado'
-
-type AcaoStatusServidor = 'ativar' | 'inativar'
 
 const VALORES_INICIAIS: FormValues = {
   rf: '',
@@ -430,58 +430,13 @@ export function ServidorForm({
           </Button>
         </div>
         {editando && (
-          <Modal
+          <ModalAlterarStatusServidor
             aberto={modalStatusAberto}
-            titulo={
-              acaoStatusSelecionada === 'inativar'
-                ? 'Inativar servidor'
-                : 'Ativar servidor'
-            }
-            tituloClassName="text-xl font-bold leading-tight font-sans"
-            className="max-h-6xl overflow-y-auto sm:max-w-xl"
-            exibirBotaoFechar
+            acao={acaoStatusSelecionada}
+            atualizando={alterarStatusMutation.isPending}
             onOpenChange={setModalStatusAberto}
-            fecharAoClicarFora={false}
-            acoes={
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-9.5 min-w-28 rounded-sm px-4 py-0"
-                  onClick={() => setModalStatusAberto(false)}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
-                  className={`h-9.5 min-w-28 rounded-sm px-4 py-0 ${
-                    acaoStatusSelecionada === 'inativar'
-                      ? 'bg-destructive text-white hover:bg-destructive/90'
-                      : ''
-                  }`}
-                  variant={
-                    acaoStatusSelecionada === 'inativar'
-                      ? 'destructive'
-                      : 'default'
-                  }
-                  onClick={confirmarAlteracaoStatus}
-                  disabled={alterarStatusMutation.isPending}
-                >
-                  {alterarStatusMutation.isPending
-                    ? 'Atualizando...'
-                    : acaoStatusSelecionada === 'inativar'
-                      ? 'Inativar Servidor'
-                      : 'Ativar Servidor'}
-                </Button>
-              </>
-            }
-          >
-            <DialogDescription className="py-6 px-2 space-y-4 text-base text-foreground text-sm">
-              {acaoStatusSelecionada === 'inativar'
-                ? 'Você tem certeza que deseja inativar este servidor?'
-                : 'Você tem certeza que deseja ativar este servidor?'}
-            </DialogDescription>
-          </Modal>
+            onConfirm={confirmarAlteracaoStatus}
+          />
         )}
       </FieldGroup>
     </form>
