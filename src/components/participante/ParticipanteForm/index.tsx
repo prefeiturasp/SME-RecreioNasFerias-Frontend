@@ -22,6 +22,7 @@ import {
 } from './constantes'
 import { InformacoesBasicas } from './InformacoesBasicas'
 import { InformacoesPorGrupo } from './InformacoesPorGrupo'
+import { ModalSelecaoEstudanteCpf } from './ModalSelecaoEstudanteCpf'
 import { SecaoFormulario } from './SecaoFormulario'
 import type { FormValues } from './schema'
 import formSchema, { aceitouTermoLgpdBase, formSchemaRascunho } from './schema'
@@ -163,6 +164,9 @@ export function ParticipanteForm({
   const [informacoesSaudeAberta, setInformacoesSaudeAberta] = useState(false)
   const [termoLgpdAberto, setTermoLgpdAberto] = useState(false)
   const [modalTermoLgpdAberto, setModalTermoLgpdAberto] = useState(false)
+  const [modalSelecaoEstudanteAberta, setModalSelecaoEstudanteAberta] =
+    useState(false)
+  const confirmacaoEstudantePendente = useRef(false)
   const [acaoPendente, setAcaoPendente] = useState<AcaoEnvio | null>(null)
   const idCheckboxDeclaracao = useId()
   const [temErroInscricaoEolDuplicada, setTemErroInscricaoEolDuplicada] =
@@ -327,6 +331,8 @@ export function ParticipanteForm({
     setCpfConsulta(undefined)
     setCodigoEolSincronizado(null)
     setCpfSincronizado(null)
+    setModalSelecaoEstudanteAberta(false)
+    confirmacaoEstudantePendente.current = false
     buscaVigente.current = null
   }
 
@@ -411,6 +417,8 @@ export function ParticipanteForm({
 
     buscaVigente.current = 'cpf'
     setCodigoEolConsulta(undefined)
+    setModalSelecaoEstudanteAberta(false)
+    confirmacaoEstudantePendente.current = false
 
     if (cpf === cpfConsulta) {
       if (consultaCpf.fetchStatus !== 'fetching') {
@@ -462,6 +470,8 @@ export function ParticipanteForm({
 
     if (cpfConsulta && valor !== cpfConsulta) {
       setCodigoEolConsulta(undefined)
+      setModalSelecaoEstudanteAberta(false)
+      confirmacaoEstudantePendente.current = false
     }
 
     if (cpfAlteradoAposConsulta) {
@@ -571,6 +581,7 @@ export function ParticipanteForm({
     }
 
     if (consultaParticipante.isError) {
+      confirmacaoEstudantePendente.current = false
       if (origem === 'cpf') {
         limparCamposDoParticipante('', cpfConsulta)
       } else {
@@ -586,6 +597,16 @@ export function ParticipanteForm({
       origem === 'cpf' ? cpfConsulta : form.getValues('cpf'),
     )
     setCpfSincronizado(origem === 'cpf' ? (cpfConsulta ?? null) : null)
+    if (origem === 'cpf' && confirmacaoEstudantePendente.current) {
+      confirmacaoEstudantePendente.current = false
+      showToast({
+        id: 'estudante-selecionado',
+        title: 'Estudante selecionado com sucesso',
+        description:
+          'Os dados do estudante escolhido foram carregados na ficha de inscrição.',
+        variant: 'success',
+      })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as funções só usam form e setters estáveis; incluí-las reexecutaria o efeito a cada render
   }, [
     codigoEolConsulta,
@@ -595,6 +616,7 @@ export function ParticipanteForm({
     consultaParticipante.errorUpdatedAt,
     consultaParticipante.isFetching,
     consultaParticipante.isError,
+    showToast,
   ])
 
   useEffect(() => {
@@ -605,12 +627,21 @@ export function ParticipanteForm({
     if (consultaCpf.isError) {
       limparCamposDoParticipante('', cpfConsulta)
       setCodigoEolConsulta(undefined)
+      setModalSelecaoEstudanteAberta(false)
       return
     }
 
-    if (estudantesCpf.length !== 1) return
+    if (estudantesCpf.length === 1) {
+      setModalSelecaoEstudanteAberta(false)
+      setCodigoEolConsulta(estudantesCpf[0].codigo_eol)
+      return
+    }
 
-    setCodigoEolConsulta(estudantesCpf[0].codigo_eol)
+    if (estudantesCpf.length > 1) {
+      limparCamposDoParticipante('', cpfConsulta)
+      setCodigoEolConsulta(undefined)
+      setModalSelecaoEstudanteAberta(true)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as funções só usam form e setters estáveis; incluí-las reexecutaria o efeito a cada render
   }, [
     cpfConsulta,
@@ -620,6 +651,26 @@ export function ParticipanteForm({
     consultaCpf.isFetching,
     consultaCpf.isError,
   ])
+
+  function confirmarEstudanteCpf(codigoEol: string) {
+    const estudante = estudantesCpf.find(
+      (item) => item.codigo_eol === codigoEol,
+    )
+    if (!estudante?.selecionavel) return
+
+    confirmacaoEstudantePendente.current = true
+    setModalSelecaoEstudanteAberta(false)
+    buscaVigente.current = 'cpf'
+
+    if (codigoEol === codigoEolConsulta) {
+      if (consultaParticipante.fetchStatus !== 'fetching') {
+        void consultaParticipante.refetch().catch(() => undefined)
+      }
+      return
+    }
+
+    setCodigoEolConsulta(codigoEol)
+  }
 
   function salvar(dados: FormValues) {
     const gravacaoMutation = inscricaoId
@@ -934,6 +985,13 @@ export function ParticipanteForm({
           </div>
         </FieldGroup>
       </form>
+
+      <ModalSelecaoEstudanteCpf
+        aberto={modalSelecaoEstudanteAberta}
+        estudantes={estudantesCpf}
+        onConfirmar={confirmarEstudanteCpf}
+        onFechar={() => setModalSelecaoEstudanteAberta(false)}
+      />
 
       <Modal
         aberto={modalTermoLgpdAberto}

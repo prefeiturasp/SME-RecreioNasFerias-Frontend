@@ -1518,6 +1518,11 @@ describe('ParticipanteForm', () => {
     expect(screen.getByRole('textbox', { name: /código eol/i })).toHaveValue(
       '123456',
     )
+    expect(
+      screen.queryByRole('dialog', {
+        name: /selecione o estudante para inscrição/i,
+      }),
+    ).not.toBeInTheDocument()
     expect(cpf).toHaveValue('123.456.789-01')
     expect(screen.getByLabelText(/data de nascimento/i)).toHaveValue(
       '16/10/2013',
@@ -1967,6 +1972,192 @@ describe('ParticipanteForm', () => {
     ).toHaveValue('')
     expect(screen.getByRole('textbox', { name: /código eol/i })).toHaveValue('')
     expect(cpf).toHaveValue('123.456.789-0')
+  })
+
+  it('abre a modal com todos os estudantes do CPF e só permite o selecionável', async () => {
+    const usuario = userEvent.setup()
+    obterParticipanteCpfMock.mockResolvedValue([
+      estudanteCpfExemplo,
+      {
+        codigo_eol: '654321',
+        nome_participante: 'MARIA EDUARDA DA SILVA',
+        data_nascimento: '2020-08-22',
+        inscricao_uuid: '11111111-1111-1111-1111-111111111111',
+        status: 'COMPLETA',
+        situacao: 'Inscrição realizada',
+        selecionavel: false,
+      },
+      {
+        codigo_eol: '111222',
+        nome_participante: 'PEDRO HENRIQUE DA SILVA',
+        data_nascimento: '2020-08-22',
+        inscricao_uuid: '22222222-2222-2222-2222-222222222222',
+        status: 'RASCUNHO',
+        situacao: 'Inscrição Rascunho',
+        selecionavel: false,
+      },
+    ])
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    await usuario.type(
+      screen.getByRole('textbox', { name: /cpf do responsável/i }),
+      '12345678901',
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: /consultar cpf do responsável/i }),
+    )
+
+    const modal = await screen.findByRole('dialog', {
+      name: /selecione o estudante para inscrição/i,
+    })
+    expect(modal).toHaveTextContent(
+      'Identificamos mais de um estudante vinculado ao CPF informado.',
+    )
+    expect(modal).toHaveTextContent('ANNA JULIA ARAUJO SA')
+    expect(modal).toHaveTextContent('Código EOL: 123456')
+    expect(modal).toHaveTextContent('Data de nascimento: 16/10/2013')
+    expect(modal).toHaveTextContent('Disponível para inscrição')
+    expect(modal).toHaveTextContent('MARIA EDUARDA DA SILVA')
+    expect(modal).toHaveTextContent('Inscrição realizada')
+    expect(modal).toHaveTextContent('PEDRO HENRIQUE DA SILVA')
+    expect(modal).toHaveTextContent('Inscrição Rascunho')
+    expect(
+      screen.getByRole('radio', { name: 'ANNA JULIA ARAUJO SA' }),
+    ).toBeEnabled()
+    expect(
+      screen.getByRole('radio', { name: 'MARIA EDUARDA DA SILVA' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('radio', { name: 'PEDRO HENRIQUE DA SILVA' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /continuar inscrição/i }),
+    ).toBeDisabled()
+    expect(obterParticipanteEolMock).not.toHaveBeenCalled()
+    expect(
+      screen.getByLabelText(/nome completo do\(a\) participante/i),
+    ).toHaveValue('')
+  })
+
+  it('preenche a ficha com o estudante escolhido na modal', async () => {
+    const usuario = userEvent.setup()
+    obterParticipanteCpfMock.mockResolvedValue([
+      estudanteCpfExemplo,
+      {
+        codigo_eol: '654321',
+        nome_participante: 'MARIA EDUARDA DA SILVA',
+        data_nascimento: '2020-08-22',
+        inscricao_uuid: '11111111-1111-1111-1111-111111111111',
+        status: 'COMPLETA',
+        situacao: 'Inscrição realizada',
+        selecionavel: false,
+      },
+    ])
+    obterParticipanteEolMock.mockResolvedValue(participanteEolExemplo)
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    await usuario.type(
+      screen.getByRole('textbox', { name: /cpf do responsável/i }),
+      '12345678901',
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: /consultar cpf do responsável/i }),
+    )
+
+    await screen.findByRole('dialog', {
+      name: /selecione o estudante para inscrição/i,
+    })
+    await usuario.click(
+      screen.getByRole('radio', { name: 'ANNA JULIA ARAUJO SA' }),
+    )
+    expect(
+      screen.getByRole('button', { name: /continuar inscrição/i }),
+    ).toBeEnabled()
+    await usuario.click(
+      screen.getByRole('button', { name: /continuar inscrição/i }),
+    )
+
+    await waitFor(() => {
+      expect(obterParticipanteEolMock).toHaveBeenCalledWith('123456')
+      expect(
+        screen.getByLabelText(/nome completo do\(a\) participante/i),
+      ).toHaveValue('ANNA JULIA ARAUJO SA')
+    })
+    expect(screen.getByRole('textbox', { name: /código eol/i })).toHaveValue(
+      '123456',
+    )
+    expect(
+      screen.queryByRole('dialog', {
+        name: /selecione o estudante para inscrição/i,
+      }),
+    ).not.toBeInTheDocument()
+    expect(showToastMock).toHaveBeenCalledWith({
+      id: 'estudante-selecionado',
+      title: 'Estudante selecionado com sucesso',
+      description:
+        'Os dados do estudante escolhido foram carregados na ficha de inscrição.',
+      variant: 'success',
+    })
+  })
+
+  it('revalida a inscrição ao confirmar o estudante e não preenche a ficha se já houver cadastro', async () => {
+    const usuario = userEvent.setup()
+    obterParticipanteCpfMock.mockResolvedValue([
+      estudanteCpfExemplo,
+      {
+        codigo_eol: '654321',
+        nome_participante: 'MARIA EDUARDA DA SILVA',
+        data_nascimento: '2020-08-22',
+        inscricao_uuid: null,
+        status: null,
+        situacao: 'Disponível para inscrição',
+        selecionavel: true,
+      },
+    ])
+    obterParticipanteEolMock.mockRejectedValue({
+      response: {
+        data: {
+          detalhe: MENSAGEM_INSCRICAO_EOL_EXISTENTE,
+        },
+      },
+    })
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    await usuario.type(
+      screen.getByRole('textbox', { name: /cpf do responsável/i }),
+      '12345678901',
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: /consultar cpf do responsável/i }),
+    )
+
+    await screen.findByRole('dialog', {
+      name: /selecione o estudante para inscrição/i,
+    })
+    await usuario.click(
+      screen.getByRole('radio', { name: 'ANNA JULIA ARAUJO SA' }),
+    )
+    await usuario.click(
+      screen.getByRole('button', { name: /continuar inscrição/i }),
+    )
+
+    await waitFor(() => {
+      expect(showToastMock).toHaveBeenCalledWith({
+        id: 'erro-api',
+        title: 'Erro ao processar a inscrição',
+        description: MENSAGEM_INSCRICAO_EOL_EXISTENTE,
+        variant: 'destructive',
+      })
+    })
+    expect(
+      screen.getByLabelText(/nome completo do\(a\) participante/i),
+    ).toHaveValue('')
+    expect(showToastMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'estudante-selecionado' }),
+    )
   })
 
   it('recusa CPF incompleto ao salvar', async () => {
