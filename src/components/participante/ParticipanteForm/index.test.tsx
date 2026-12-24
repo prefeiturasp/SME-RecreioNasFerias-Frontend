@@ -2102,6 +2102,94 @@ describe('ParticipanteForm', () => {
     })
   })
 
+  it('cancela a modal dos estudantes, limpa o CPF e permanece no cadastro', async () => {
+    const usuario = userEvent.setup()
+    obterParticipanteCpfMock.mockResolvedValue([
+      estudanteCpfExemplo,
+      {
+        codigo_eol: '654321',
+        nome_participante: 'MARIA EDUARDA DA SILVA',
+        data_nascimento: '2020-08-22',
+        inscricao_uuid: '11111111-1111-1111-1111-111111111111',
+        status: 'COMPLETA',
+        situacao: 'Inscrição realizada',
+        selecionavel: false,
+      },
+    ])
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    const cpf = screen.getByRole('textbox', { name: /cpf do responsável/i })
+    await usuario.type(cpf, '12345678901')
+    await usuario.click(
+      screen.getByRole('button', { name: /consultar cpf do responsável/i }),
+    )
+
+    const modal = await screen.findByRole('dialog', {
+      name: /selecione o estudante para inscrição/i,
+    })
+    await usuario.click(
+      within(modal).getByRole('button', { name: /^cancelar$/i }),
+    )
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: /selecione o estudante para inscrição/i,
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('form', {
+        name: /formulário de cadastro de participante/i,
+      }),
+    ).toBeInTheDocument()
+    expect(cpf).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: /código eol/i })).toHaveValue('')
+    expect(
+      screen.getByLabelText(/nome completo do\(a\) participante/i),
+    ).toHaveValue('')
+    expect(obterParticipanteEolMock).not.toHaveBeenCalled()
+  })
+
+  it('fecha a modal dos estudantes pelo ícone e limpa o CPF', async () => {
+    const usuario = userEvent.setup()
+    obterParticipanteCpfMock.mockResolvedValue([
+      estudanteCpfExemplo,
+      {
+        codigo_eol: '654321',
+        nome_participante: 'MARIA EDUARDA DA SILVA',
+        data_nascimento: '2020-08-22',
+        inscricao_uuid: '11111111-1111-1111-1111-111111111111',
+        status: 'COMPLETA',
+        situacao: 'Inscrição realizada',
+        selecionavel: false,
+      },
+    ])
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    const cpf = screen.getByRole('textbox', { name: /cpf do responsável/i })
+    await usuario.type(cpf, '12345678901')
+    await usuario.click(
+      screen.getByRole('button', { name: /consultar cpf do responsável/i }),
+    )
+
+    const modal = await screen.findByRole('dialog', {
+      name: /selecione o estudante para inscrição/i,
+    })
+    await usuario.click(within(modal).getByRole('button', { name: /close/i }))
+
+    expect(
+      screen.queryByRole('dialog', {
+        name: /selecione o estudante para inscrição/i,
+      }),
+    ).not.toBeInTheDocument()
+    expect(cpf).toHaveValue('')
+    expect(
+      screen.getByLabelText(/nome completo do\(a\) participante/i),
+    ).toHaveValue('')
+    expect(obterParticipanteEolMock).not.toHaveBeenCalled()
+  })
+
   it('revalida a inscrição ao confirmar o estudante e não preenche a ficha se já houver cadastro', async () => {
     const usuario = userEvent.setup()
     obterParticipanteCpfMock.mockResolvedValue([

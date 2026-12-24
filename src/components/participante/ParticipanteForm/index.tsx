@@ -672,6 +672,18 @@ export function ParticipanteForm({
     setCodigoEolConsulta(codigoEol)
   }
 
+  function cancelarSelecaoEstudanteCpf() {
+    setModalSelecaoEstudanteAberta(false)
+    confirmacaoEstudantePendente.current = false
+    limparCamposDoParticipante('', '')
+    form.setValue('dreCodigoEol', '')
+    form.setValue('polo', '')
+    setCpfConsulta(undefined)
+    setCodigoEolConsulta(undefined)
+    setOrigemConsulta(null)
+    buscaVigente.current = null
+  }
+
   function salvar(dados: FormValues) {
     const gravacaoMutation = inscricaoId
       ? atualizacaoMutation
@@ -990,7 +1002,7 @@ export function ParticipanteForm({
         aberto={modalSelecaoEstudanteAberta}
         estudantes={estudantesCpf}
         onConfirmar={confirmarEstudanteCpf}
-        onFechar={() => setModalSelecaoEstudanteAberta(false)}
+        onFechar={cancelarSelecaoEstudanteCpf}
       />
 
       <Modal
