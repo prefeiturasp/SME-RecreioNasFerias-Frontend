@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import PaginaLogin from './index'
 
@@ -18,9 +19,17 @@ vi.mock('@/components/login/LoginForm', () => ({
   LoginForm: () => <form aria-label="formulário de login" />,
 }))
 
+function renderPaginaLogin() {
+  return render(
+    <MemoryRouter>
+      <PaginaLogin />
+    </MemoryRouter>,
+  )
+}
+
 describe('PaginaLogin', () => {
   it('renderiza a saudação e a identificação do sistema', () => {
-    render(<PaginaLogin />)
+    renderPaginaLogin()
 
     expect(screen.getByText('Bem-vindo(a) ao')).toBeInTheDocument()
     expect(
@@ -31,7 +40,7 @@ describe('PaginaLogin', () => {
   })
 
   it('renderiza o banner e os logotipos com textos alternativos', () => {
-    render(<PaginaLogin />)
+    renderPaginaLogin()
 
     expect(screen.getByAltText('Banner do login')).toHaveAttribute(
       'src',
@@ -48,7 +57,7 @@ describe('PaginaLogin', () => {
   })
 
   it('renderiza o formulário de login', () => {
-    render(<PaginaLogin />)
+    renderPaginaLogin()
 
     expect(
       screen.getByRole('form', { name: 'formulário de login' }),
@@ -56,7 +65,7 @@ describe('PaginaLogin', () => {
   })
 
   it('organiza a página em uma área de banner e outra de acesso', () => {
-    const { container } = render(<PaginaLogin />)
+    const { container } = renderPaginaLogin()
     const pagina = container.firstElementChild
 
     expect(pagina).toHaveClass('min-h-screen')

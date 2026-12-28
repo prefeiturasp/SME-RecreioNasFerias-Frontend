@@ -39,3 +39,7 @@ test-results
 playwright-report
 
 _material
+AGENTS.md
+.agents/
+
+skills-lock.json
