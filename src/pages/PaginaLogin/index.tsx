@@ -2,6 +2,7 @@ import { LoginForm } from '@/components/login/LoginForm'
 import Banner from '@/components/Banner'
 import Saudacao from '@/components/Saudacao'
 import LogoPrefeitura from '@/components/LogoPrefeitura'
+import SolicitarCadastroNaoServidor from '@/components/login/solicitarCadastroNaoServidor'
 
 export default function PaginaLogin() {
   return (
@@ -15,6 +16,7 @@ export default function PaginaLogin() {
           <Saudacao />
           <LoginForm />
           <LogoPrefeitura />
+          <SolicitarCadastroNaoServidor />
         </div>
       </div>
     </div>

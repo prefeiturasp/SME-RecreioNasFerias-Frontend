@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import {
   Combobox,
   ComboboxCollection,
@@ -8,6 +10,7 @@ import {
   ComboboxList,
 } from '../ui/combobox'
 import { Label } from '../ui/label'
+import { cn } from '@/lib/utils'
 
 export type OpcaoFiltroCombobox = {
   value: string
@@ -21,6 +24,12 @@ type CampoFiltroComboboxProps = {
   valor: string
   opcoes: OpcaoFiltroCombobox[]
   onValorChange: (valor: string) => void
+  disabled?: boolean
+  ariaInvalid?: boolean
+  onBlur?: () => void
+  labelClassName?: string
+  labelAccessory?: ReactNode
+  mensagemVazia?: string
 }
 
 export function CampoFiltroCombobox({
@@ -30,12 +39,21 @@ export function CampoFiltroCombobox({
   valor,
   opcoes,
   onValorChange,
+  disabled = false,
+  ariaInvalid,
+  onBlur,
+  labelClassName,
+  labelAccessory,
+  mensagemVazia = 'Nenhuma opção encontrada.',
 }: Readonly<CampoFiltroComboboxProps>) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id} className="font-bold">
-        {rotulo}
-      </Label>
+      <div className="flex w-fit items-center gap-1">
+        <Label htmlFor={id} className={cn('font-bold', labelClassName)}>
+          {rotulo}
+        </Label>
+        {labelAccessory}
+      </div>
       <Combobox
         items={opcoes}
         value={opcoes.find((opcao) => opcao.value === valor) ?? null}
@@ -46,11 +64,14 @@ export function CampoFiltroCombobox({
           id={id}
           placeholder={placeholder}
           showClear
+          disabled={disabled}
+          aria-invalid={ariaInvalid}
+          onBlur={onBlur}
           className="h-10! rounded-sm border-input-border-muted"
         />
         <ComboboxContent>
           <ComboboxList>
-            <ComboboxEmpty>Nenhuma opção encontrada.</ComboboxEmpty>
+            <ComboboxEmpty>{mensagemVazia}</ComboboxEmpty>
             <ComboboxCollection>
               {(opcao) => (
                 <ComboboxItem key={opcao.value} value={opcao}>
