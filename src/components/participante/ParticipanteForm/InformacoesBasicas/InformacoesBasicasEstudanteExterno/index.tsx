@@ -31,6 +31,12 @@ import {
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { FormField } from '@/components/ui/form-field'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { Info } from 'lucide-react'
 
 type InformacoesBasicasEstudanteExternoProps = {
   control: Control<FormValues>
@@ -280,6 +286,19 @@ export const ParticipanteMigranteSemCPF = ({
         <Label htmlFor="participanteMigranteSemCPF">
           Participante migrante sem CPF
         </Label>
+        <Tooltip>
+          <TooltipTrigger
+            type="button"
+            aria-label="Informação sobre participante migrante sem CPF"
+            className="inline-flex size-5 shrink-0 items-center justify-center text-placeholder"
+          >
+            <Info aria-hidden="true" className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent>
+            Marque esta opção caso o participante de fora da rede não possua
+            CPF.
+          </TooltipContent>
+        </Tooltip>
       </div>
 
       {participanteMigranteSemCPF && (

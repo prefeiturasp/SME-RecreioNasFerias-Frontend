@@ -12,7 +12,7 @@ import {
 } from '@/services/autenticacao'
 import { api } from '@/services/api/http'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -100,6 +100,7 @@ const servidorCadastrado: ServidorCadastrado = {
   nome_completo: 'Rosane da Silva Soares',
   email: 'rosane.soares@edu.sme.prefeitura.sp.gov.br',
   cpf: '12345678901',
+  is_active: true,
   unidade_lotacao: 'POLO CIDADE DE GENEBRA',
   cargo: {
     uuid: '11111111-1111-1111-1111-111111111111',
@@ -111,6 +112,7 @@ const servidorCadastrado: ServidorCadastrado = {
 
 const obterServidorMock = vi.spyOn(api, 'get')
 const atualizarServidorMock = vi.spyOn(api, 'put')
+const alterarStatusServidorMock = vi.spyOn(api, 'post')
 const urlServidor = `/api/v1/servidores/${servidorCadastrado.uuid}/`
 
 const perfis: TipoPerfilApi[] = [
@@ -195,6 +197,7 @@ describe('ServidorForm', () => {
     cadastrarServidorMock.mockReset()
     obterServidorMock.mockReset()
     atualizarServidorMock.mockReset()
+    alterarStatusServidorMock.mockReset()
     listarTiposPerfilMock.mockReset()
     toastMock.mockReset()
     dismissToastMock.mockReset()
@@ -202,6 +205,7 @@ describe('ServidorForm', () => {
     cadastrarServidorMock.mockResolvedValue(servidorCadastrado)
     obterServidorMock.mockResolvedValue({ data: servidorCadastrado })
     atualizarServidorMock.mockResolvedValue({ data: servidorCadastrado })
+    alterarStatusServidorMock.mockResolvedValue({ data: servidorCadastrado })
     listarTiposPerfilMock.mockResolvedValue(perfis)
   })
 
@@ -227,6 +231,7 @@ describe('ServidorForm', () => {
       screen.getByRole('button', { name: 'Salvar e Cadastrar Novo' }),
     ).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
 
     await waitFor(() => {
       expect(listarTiposPerfilMock).toHaveBeenCalledTimes(1)
@@ -260,7 +265,7 @@ describe('ServidorForm', () => {
     expect(screen.getByLabelText(/cpf/i)).toHaveAttribute('readonly')
   })
 
-  it('carrega o servidor para edição e permite alterar somente o perfil', async () => {
+  it('carrega o servidor para edição e mantém o switch independente do perfil', async () => {
     const usuario = criarUsuario()
     renderServidorForm(servidorCadastrado.uuid, {
       ...servidorCadastrado,
@@ -270,6 +275,41 @@ describe('ServidorForm', () => {
     expect(
       await screen.findByDisplayValue(servidorCadastrado.nome_completo),
     ).toBeInTheDocument()
+    const switchAtivo = screen.getByRole('switch', {
+      name: /status do servidor/i,
+    })
+    expect(switchAtivo).toHaveAttribute('aria-checked', 'true')
+    await usuario.click(switchAtivo)
+    let dialogo = await screen.findByRole('dialog')
+    expect(
+      within(dialogo).getByRole('heading', { name: 'Inativar servidor' }),
+    ).toBeInTheDocument()
+    const botaoInativar = within(dialogo).getByRole('button', {
+      name: 'Inativar Servidor',
+    })
+    const botaoCancelar = within(dialogo).getByRole('button', {
+      name: 'Cancelar',
+    })
+    expect(botaoInativar).toHaveAttribute('data-variant', 'destructive')
+    expect(botaoInativar).toHaveClass('h-9.5', 'min-w-28')
+    expect(botaoCancelar).toHaveClass('h-9.5', 'min-w-28')
+    await usuario.click(botaoCancelar)
+    expect(switchAtivo).toHaveAttribute('aria-checked', 'true')
+
+    await usuario.click(switchAtivo)
+    dialogo = await screen.findByRole('dialog')
+    const servidorInativo = { ...servidorCadastrado, is_active: false }
+    alterarStatusServidorMock.mockResolvedValueOnce({ data: servidorInativo })
+    obterServidorMock.mockResolvedValueOnce({ data: servidorInativo })
+    await usuario.click(
+      within(dialogo).getByRole('button', { name: 'Inativar Servidor' }),
+    )
+
+    await waitFor(() =>
+      expect(switchAtivo).toHaveAttribute('aria-checked', 'false'),
+    )
+    expect(screen.getByText('Inativo')).toBeInTheDocument()
+
     expect(campoRf()).toHaveValue(servidorCadastrado.rf)
     expect(obterServidorMock).toHaveBeenCalledWith(urlServidor)
     const campos = screen.getAllByRole('textbox')
@@ -304,6 +344,82 @@ describe('ServidorForm', () => {
       variant: 'success',
       description: 'Servidor atualizado com sucesso!',
     })
+  })
+
+  it('preenche o switch com is_active retornado pela API', async () => {
+    obterServidorMock.mockResolvedValueOnce({
+      data: { ...servidorCadastrado, is_active: false },
+    })
+    renderServidorForm(servidorCadastrado.uuid, {
+      ...servidorCadastrado,
+      is_active: false,
+    })
+
+    const switchAtivo = await screen.findByRole('switch', {
+      name: /status do servidor/i,
+    })
+
+    await waitFor(() =>
+      expect(switchAtivo).toHaveAttribute('aria-checked', 'false'),
+    )
+    expect(screen.getByText('Inativo')).toBeInTheDocument()
+  })
+
+  it('mantém sem máscara um CPF curto carregado na edição', async () => {
+    const servidorCpfCurto = {
+      ...servidorCadastrado,
+      cpf: '1234',
+    }
+    obterServidorMock.mockResolvedValueOnce({ data: servidorCpfCurto })
+    renderServidorForm(servidorCadastrado.uuid, servidorCpfCurto)
+
+    expect(await screen.findByDisplayValue('1234')).toBeInTheDocument()
+    expect(screen.getByLabelText(/cpf/i)).toHaveValue('1234')
+  })
+
+  it('confirma reativação com o botão primário e textos dinâmicos', async () => {
+    const usuario = criarUsuario()
+    obterServidorMock.mockResolvedValueOnce({
+      data: { ...servidorCadastrado, is_active: false },
+    })
+    renderServidorForm(servidorCadastrado.uuid, {
+      ...servidorCadastrado,
+      is_active: false,
+    })
+
+    const switchAtivo = await screen.findByRole('switch', {
+      name: /status do servidor/i,
+    })
+    await waitFor(() =>
+      expect(switchAtivo).toHaveAttribute('aria-checked', 'false'),
+    )
+    expect(screen.getByText('Inativo')).toBeInTheDocument()
+
+    await usuario.click(switchAtivo)
+    const dialogo = await screen.findByRole('dialog')
+    expect(
+      within(dialogo).getByRole('heading', { name: 'Ativar servidor' }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialogo).getByText(
+        'Você tem certeza que deseja ativar este servidor?',
+      ),
+    ).toBeInTheDocument()
+    const botaoAtivar = within(dialogo).getByRole('button', {
+      name: 'Ativar Servidor',
+    })
+    expect(botaoAtivar).toHaveAttribute('data-variant', 'default')
+
+    await usuario.click(botaoAtivar)
+
+    await waitFor(() =>
+      expect(switchAtivo).toHaveAttribute('aria-checked', 'true'),
+    )
+    expect(screen.getByText('Ativo')).toBeInTheDocument()
+    expect(alterarStatusServidorMock).toHaveBeenCalledWith(
+      `${urlServidor}alterar_status/`,
+    )
+    expect(atualizarServidorMock).not.toHaveBeenCalled()
   })
 
   it('valida somente o perfil na edição de servidor com dados cadastrais incompletos', async () => {
@@ -380,6 +496,75 @@ describe('ServidorForm', () => {
     expect(obterPerfilUsuario()).toEqual(novoPerfil)
   })
 
+  it('volta à listagem quando o próprio usuário mantém acesso aos servidores', async () => {
+    const usuario = criarUsuario()
+    const perfilAtual = {
+      rf: servidorCadastrado.rf,
+      nome: servidorCadastrado.nome_completo,
+      descricaoCargo: 'Coordenadora Pedagógica',
+      perfis: ['ADMINISTRADOR_COCEU'],
+      permissoes: [PERMISSOES.visualizarUsuarios, PERMISSOES.editarUsuarios],
+    }
+    const novoPerfil = {
+      ...perfilAtual,
+      perfis: ['GESTOR_DICEU'],
+      permissoes: [PERMISSOES.visualizarUsuarios],
+    }
+    definirPerfilUsuario(perfilAtual)
+    vi.mocked(obterDadosUsuarioAutenticado).mockResolvedValueOnce(novoPerfil)
+    obterServidorMock.mockResolvedValue({
+      data: {
+        ...servidorCadastrado,
+        perfis: [
+          { codigo: 'ADMINISTRADOR_COCEU', nome: 'Administrador COCEU' },
+        ],
+      },
+    })
+    renderServidorForm(servidorCadastrado.uuid)
+
+    await screen.findByDisplayValue(servidorCadastrado.nome_completo)
+    await usuario.click(
+      screen.getByRole('combobox', { name: /tipo de perfil/i }),
+    )
+    await usuario.click(screen.getByRole('option', { name: 'Gestor DICEU' }))
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+
+    expect(await screen.findByText('Listagem de servidores')).toBeInTheDocument()
+    expect(obterPerfilUsuario()).toEqual(novoPerfil)
+  })
+
+  it('redireciona ao início quando não carrega o perfil atualizado', async () => {
+    const usuario = criarUsuario()
+    const perfilAtual = {
+      rf: servidorCadastrado.rf,
+      nome: servidorCadastrado.nome_completo,
+      descricaoCargo: 'Coordenadora Pedagógica',
+      perfis: ['ADMINISTRADOR_COCEU'],
+      permissoes: [PERMISSOES.visualizarUsuarios, PERMISSOES.editarUsuarios],
+    }
+    definirPerfilUsuario(perfilAtual)
+    vi.mocked(obterDadosUsuarioAutenticado).mockResolvedValueOnce(null)
+    obterServidorMock.mockResolvedValue({
+      data: {
+        ...servidorCadastrado,
+        perfis: [
+          { codigo: 'ADMINISTRADOR_COCEU', nome: 'Administrador COCEU' },
+        ],
+      },
+    })
+    renderServidorForm(servidorCadastrado.uuid)
+
+    await screen.findByDisplayValue(servidorCadastrado.nome_completo)
+    await usuario.click(
+      screen.getByRole('combobox', { name: /tipo de perfil/i }),
+    )
+    await usuario.click(screen.getByRole('option', { name: 'Gestor DICEU' }))
+    await usuario.click(screen.getByRole('button', { name: 'Salvar Servidor' }))
+
+    expect(await screen.findByText('Página inicial')).toBeInTheDocument()
+    expect(obterDadosUsuarioAutenticado).toHaveBeenCalled()
+  })
+
   it('limita o RF a 7 dígitos e descarta letras', async () => {
     const usuario = criarUsuario()
     renderServidorForm()
@@ -433,9 +618,7 @@ describe('ServidorForm', () => {
 
   it('não inventa mensagem quando a consulta falha sem detalhe', async () => {
     const usuario = criarUsuario()
-    consultarServidorPorRfMock.mockRejectedValue({
-      response: { status: 502, data: {} },
-    })
+    consultarServidorPorRfMock.mockRejectedValue(new Error('Falha na consulta'))
     renderServidorForm()
 
     await usuario.type(campoRf(), '1234567')
@@ -450,6 +633,12 @@ describe('ServidorForm', () => {
         description: '',
       })
     })
+
+    dismissToastMock.mockClear()
+    await usuario.clear(campoRf())
+    await usuario.type(campoRf(), '7654321')
+
+    expect(dismissToastMock).toHaveBeenCalledWith('consulta-servidor')
   })
 
   it('limpa os dados consultados quando o RF é alterado', async () => {
@@ -504,6 +693,29 @@ describe('ServidorForm', () => {
     ).toBeInTheDocument()
   })
 
+  it('exibe o estado de salvamento enquanto o cadastro está pendente', async () => {
+    const usuario = criarUsuario()
+    let concluirCadastro: ((servidor: ServidorCadastrado) => void) | undefined
+    cadastrarServidorMock.mockImplementationOnce(
+      () =>
+        new Promise<ServidorCadastrado>((resolve) => {
+          concluirCadastro = resolve
+        }),
+    )
+    renderServidorForm()
+
+    await consultarServidor(usuario)
+    await escolherPerfil(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'Salvando...' }),
+    ).toBeDisabled()
+
+    concluirCadastro?.(servidorCadastrado)
+    expect(await screen.findByText('Listagem de servidores')).toBeInTheDocument()
+  })
+
   it('salva e limpa o formulário para um novo cadastro', async () => {
     const usuario = criarUsuario()
     renderServidorForm()
@@ -544,7 +756,7 @@ describe('ServidorForm', () => {
 
   it('exibe o detalhe quando o cadastro falha', async () => {
     const usuario = criarUsuario()
-    cadastrarServidorMock.mockRejectedValue({
+    cadastrarServidorMock.mockRejectedValueOnce({
       response: {
         status: 400,
         data: { detalhe: 'Já existe servidor cadastrado com este RF.' },
@@ -567,6 +779,53 @@ describe('ServidorForm', () => {
     })
     expect(dismissToastMock).not.toHaveBeenCalledWith('erro-cadastro-servidor')
     expect(screen.queryByText('Listagem de servidores')).not.toBeInTheDocument()
+
+    dismissToastMock.mockClear()
+    await usuario.click(screen.getByRole('combobox', { name: /tipo de perfil/i }))
+    await usuario.click(
+      screen.getByRole('option', { name: 'Administrador COCEU' }),
+    )
+    await waitFor(() => {
+      expect(dismissToastMock).toHaveBeenCalledWith('erro-cadastro-servidor')
+    })
+    await usuario.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(await screen.findByText('Listagem de servidores')).toBeInTheDocument()
+    expect(cadastrarServidorMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('exibe o erro quando não consegue carregar o servidor para edição', async () => {
+    obterServidorMock.mockRejectedValueOnce({
+      response: {
+        status: 500,
+        data: { detalhe: 'Não foi possível carregar o servidor.' },
+      },
+    })
+    renderServidorForm(servidorCadastrado.uuid)
+
+    expect(
+      await screen.findByText('Não foi possível carregar o servidor.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('form', { name: 'Formulário de edição de servidor' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('exibe o erro quando não consegue carregar os tipos de perfil na edição', async () => {
+    listarTiposPerfilMock.mockRejectedValueOnce({
+      response: {
+        status: 500,
+        data: { detalhe: 'Não foi possível carregar os tipos de perfil.' },
+      },
+    })
+    renderServidorForm(servidorCadastrado.uuid)
+
+    expect(
+      await screen.findByText('Não foi possível carregar os tipos de perfil.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('form', { name: 'Formulário de edição de servidor' }),
+    ).not.toBeInTheDocument()
   })
 
   it('não salva quando a consulta não traz cargo', async () => {

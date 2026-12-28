@@ -18,9 +18,16 @@ import { FieldGroup } from '@/components/ui/field'
 import { FormField } from '@/components/ui/form-field'
 import { FormFieldEol } from '@/components/ui/form-field-eol'
 import { IndicadorCarregamento } from '@/components/IndicadorCarregamento'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import {
+  ModalAlterarStatusServidor,
+  type AcaoStatusServidor,
+} from './ModalAlterarStatusServidor'
 import { useGetServidor } from '@/hooks/useGetServidor'
 import { useGetServidorPorRf } from '@/hooks/useGetServidorPorRf'
 import { useGetTiposPerfil } from '@/hooks/useGetTiposPerfil'
+import { usePostAlterarStatusServidor } from '@/hooks/usePostAlterarStatusServidor'
 import { usePostServidor } from '@/hooks/usePostServidor'
 import { usePutServidor } from '@/hooks/usePutServidor'
 import { useToast } from '@/hooks/useToast'
@@ -79,6 +86,10 @@ export function ServidorForm({
   const { dismissToast, showToast } = useToast()
   const cadastrarNovo = useRef(false)
   const [uuidAplicado, setUuidAplicado] = useState<string>()
+  const [servidorAtivo, setServidorAtivo] = useState(true)
+  const [acaoStatusSelecionada, setAcaoStatusSelecionada] =
+    useState<AcaoStatusServidor | null>(null)
+  const [modalStatusAberto, setModalStatusAberto] = useState(false)
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -91,6 +102,9 @@ export function ServidorForm({
   const servidorQuery = useGetServidor(servidorId)
   const perfisQuery = useGetTiposPerfil()
   const servidor = servidorQuery.data
+  const alterarStatusMutation = usePostAlterarStatusServidor(
+    servidor?.uuid ?? servidorId,
+  )
   const rfSincronizado = useRef<string | null>(null)
   const cpf = useWatch({ control: form.control, name: 'cpf' })
   const valoresFormulario = useWatch({ control: form.control })
@@ -103,13 +117,10 @@ export function ServidorForm({
     servidorQuery.isFetching && !servidorQuery.isFetchedAfterMount
 
   useEffect(() => {
-    if (
-      !servidor ||
-      aguardandoServidor ||
-      perfisQuery.isPending ||
-      uuidAplicado === servidor.uuid
-    )
-      return
+    if (!servidor || aguardandoServidor || perfisQuery.isPending) return
+
+    setServidorAtivo(servidor.is_active)
+    if (uuidAplicado === servidor.uuid) return
 
     form.reset({
       rf: servidor.rf ?? '',
@@ -120,6 +131,7 @@ export function ServidorForm({
       cpf: servidor.cpf,
       tipoPerfil: servidor.perfis[0]?.codigo ?? '',
     })
+    setServidorAtivo(servidor.is_active)
     setUuidAplicado(servidor.uuid)
   }, [servidor, aguardandoServidor, perfisQuery.isPending, uuidAplicado, form])
 
@@ -144,6 +156,20 @@ export function ServidorForm({
 
   function voltarParaListagem() {
     void navigate(ROTA_SERVIDORES)
+  }
+
+  function confirmarAlteracaoStatus() {
+    if (!acaoStatusSelecionada) return
+
+    alterarStatusMutation.mutate(undefined, {
+      onSuccess: async () => {
+        const resultado = await servidorQuery.refetch()
+        if (resultado.isSuccess) {
+          setServidorAtivo(resultado.data.is_active)
+        }
+        setModalStatusAberto(false)
+      },
+    })
   }
 
   function limparDadosConsultados() {
@@ -352,7 +378,28 @@ export function ServidorForm({
             options={opcoesPerfil}
             placeholder="Selecione o tipo de perfil"
           />
+
+          {editando && (
+            <div className="flex flex-col gap-2 self-center">
+              <Label htmlFor="servidor-ativo">Status do servidor</Label>
+              <div className="flex items-center gap-3">
+                <Switch
+                  name="is_active"
+                  id="servidor-ativo"
+                  size="default"
+                  checked={servidorAtivo}
+                  onCheckedChange={(ativo) => {
+                    setAcaoStatusSelecionada(ativo ? 'ativar' : 'inativar')
+                    setModalStatusAberto(true)
+                  }}
+                />
+                <span>{servidorAtivo ? 'Ativo' : 'Inativo'}</span>
+              </div>
+            </div>
+          )}
         </div>
+
+        <div className="grid gap-x-4 gap-y-5.5 lg:grid-cols-2"></div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 max-md:flex-col-reverse max-md:[&>button]:w-full">
           <Button
@@ -382,6 +429,15 @@ export function ServidorForm({
             {salvando ? 'Salvando...' : rotuloSalvar}
           </Button>
         </div>
+        {editando && (
+          <ModalAlterarStatusServidor
+            aberto={modalStatusAberto}
+            acao={acaoStatusSelecionada}
+            atualizando={alterarStatusMutation.isPending}
+            onOpenChange={setModalStatusAberto}
+            onConfirm={confirmarAlteracaoStatus}
+          />
+        )}
       </FieldGroup>
     </form>
   )

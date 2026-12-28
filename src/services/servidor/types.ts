@@ -96,6 +96,7 @@ export type ServidorCadastrado = {
   unidade_lotacao: string
   cargo: CargoServidor | null
   perfis: PerfilServidor[]
+  is_active: boolean
 }
 
 export type DadosCadastroServidor = {
