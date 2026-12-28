@@ -86,4 +86,26 @@ describe('CampoFiltroCombobox', () => {
     const input = screen.getByPlaceholderText('Selecione o estado')
     expect(input).toBeInTheDocument()
   })
+
+  it('limpa o valor selecionado e informa string vazia', async () => {
+    const user = userEvent.setup()
+    const onValorChange = vi.fn()
+
+    render(
+      <CampoFiltroCombobox
+        id="estado"
+        rotulo="Estado"
+        placeholder="Selecione o estado"
+        valor="sp"
+        opcoes={opcoesMock}
+        onValorChange={onValorChange}
+      />,
+    )
+
+    const botaoLimpar = document.querySelector('[data-slot="combobox-clear"]')
+    expect(botaoLimpar).toBeInTheDocument()
+    await user.click(botaoLimpar!)
+
+    expect(onValorChange).toHaveBeenCalledWith('')
+  })
 })
