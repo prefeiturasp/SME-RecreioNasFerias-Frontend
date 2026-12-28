@@ -53,6 +53,7 @@ import type {
 import { InformacoesSaude } from './InformacoesSaude/index'
 import { valoresFormularioDaInscricao } from './valoresFormulario'
 import { DeclaracaoConsentimentoLGPD } from './DeclaracaoConsentimentoLGPD'
+import { extrairDigitos } from '@/utils/mascarasEntrada'
 
 type ParticipanteFormProps = {
   inscricaoId?: string
@@ -452,13 +453,20 @@ export function ParticipanteForm({
   }
 
   function consultaAindaVale(origem: 'codigoEol' | 'cpf', valor: string) {
-    return buscaVigente.current === origem && form.getValues(origem) === valor
+    if (origemConsulta !== origem) return false
+    const valorNoFormulario =
+      origem === 'cpf'
+        ? extrairDigitos(form.getValues('cpf'))
+        : extrairDigitos(form.getValues('codigoEol'))
+    return valorNoFormulario === valor
   }
 
   function consultarParticipante(codigoEol: string) {
     if (modalTermoLgpdAberto || !codigoEol) return
 
     buscaVigente.current = 'codigoEol'
+    setOrigemConsulta('codigoEol')
+    setModalSelecaoEstudanteAberta(false)
     setCpfConsulta(undefined)
 
     if (codigoEol === codigoEolConsulta) {
@@ -477,7 +485,6 @@ export function ParticipanteForm({
     buscaVigente.current = 'cpf'
     setOrigemConsulta('cpf')
     setCodigoEolConsulta(undefined)
-    setModalSelecaoEstudanteAberta(false)
     confirmacaoEstudantePendente.current = false
 
     if (cpf === cpfConsulta) {
@@ -487,6 +494,7 @@ export function ParticipanteForm({
       return
     }
 
+    setModalSelecaoEstudanteAberta(false)
     setCpfConsulta(cpf)
   }
 
@@ -677,7 +685,7 @@ export function ParticipanteForm({
   ])
 
   useEffect(() => {
-    if (!cpfConsulta || buscaVigente.current !== 'cpf') return
+    if (!cpfConsulta || origemConsulta !== 'cpf') return
     if (consultaCpf.isFetching) return
     if (!consultaAindaVale('cpf', cpfConsulta)) return
 
@@ -687,6 +695,8 @@ export function ParticipanteForm({
       setModalSelecaoEstudanteAberta(false)
       return
     }
+
+    if (!consultaCpf.isSuccess) return
 
     if (estudantesCpf.length === 1) {
       setModalSelecaoEstudanteAberta(false)
@@ -710,10 +720,12 @@ export function ParticipanteForm({
   }, [
     cpfConsulta,
     estudantesCpf,
+    origemConsulta,
     consultaCpf.dataUpdatedAt,
     consultaCpf.errorUpdatedAt,
     consultaCpf.isFetching,
     consultaCpf.isError,
+    consultaCpf.isSuccess,
   ])
 
   function confirmarEstudanteCpf(codigoEol: string) {
