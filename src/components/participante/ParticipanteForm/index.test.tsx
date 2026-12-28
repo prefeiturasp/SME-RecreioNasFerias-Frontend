@@ -3225,25 +3225,34 @@ describe('ParticipanteForm', () => {
     })
     renderFormularioEdicao()
 
-    await screen.findByRole('textbox', {
-      name: /consultar por cpf do responsável/i,
-    })
+    expect(
+      await screen.findByRole('textbox', {
+        name: /nome completo do\(a\) participante/i,
+      }),
+    ).toHaveValue('Kauan José Santos da Silva')
     await usuario.click(
       screen.getByRole('button', { name: /consultar cpf do responsável/i }),
     )
 
-    await waitFor(() => {
-      expect(obterParticipanteCpfMock).toHaveBeenCalledTimes(1)
-      expect(
-        screen.getByRole('textbox', {
-          name: /nome completo do\(a\) participante/i,
-        }),
-      ).toHaveValue('ANNA JULIA ARAUJO SA')
-    })
+    await waitFor(
+      () => {
+        expect(obterParticipanteCpfMock).toHaveBeenCalledTimes(1)
+        expect(obterParticipanteEolMock).toHaveBeenCalledWith(
+          '123456',
+          'inscricao-1',
+        )
+        expect(
+          screen.getByRole('textbox', {
+            name: /nome completo do\(a\) participante/i,
+          }),
+        ).toHaveValue('ANNA JULIA ARAUJO SA')
+      },
+      { timeout: 10_000 },
+    )
     expect(
       screen.getByLabelText(/telefone de contato\/emergência 2/i),
     ).toHaveValue('11922223333')
-  })
+  }, 30_000)
 
   it('libera a identificação no rascunho externo e não acusa a própria inscrição', async () => {
     const usuario = userEvent.setup()

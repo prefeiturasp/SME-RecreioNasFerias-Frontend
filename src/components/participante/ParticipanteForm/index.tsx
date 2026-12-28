@@ -475,6 +475,7 @@ export function ParticipanteForm({
     if (modalTermoLgpdAberto || !cpf) return
 
     buscaVigente.current = 'cpf'
+    setOrigemConsulta('cpf')
     setCodigoEolConsulta(undefined)
     setModalSelecaoEstudanteAberta(false)
     confirmacaoEstudantePendente.current = false
