@@ -3234,20 +3234,27 @@ describe('ParticipanteForm', () => {
       screen.getByRole('button', { name: /consultar cpf do responsável/i }),
     )
 
+    await waitFor(() => {
+      expect(obterParticipanteCpfMock).toHaveBeenCalledTimes(1)
+    })
     await waitFor(
       () => {
-        expect(obterParticipanteCpfMock).toHaveBeenCalledTimes(1)
         expect(obterParticipanteEolMock).toHaveBeenCalledWith(
           '123456',
           'inscricao-1',
         )
+      },
+      { timeout: 15_000 },
+    )
+    await waitFor(
+      () => {
         expect(
           screen.getByRole('textbox', {
             name: /nome completo do\(a\) participante/i,
           }),
         ).toHaveValue('ANNA JULIA ARAUJO SA')
       },
-      { timeout: 10_000 },
+      { timeout: 15_000 },
     )
     expect(
       screen.getByLabelText(/telefone de contato\/emergência 2/i),

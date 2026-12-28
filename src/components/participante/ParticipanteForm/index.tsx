@@ -690,7 +690,14 @@ export function ParticipanteForm({
 
     if (estudantesCpf.length === 1) {
       setModalSelecaoEstudanteAberta(false)
-      setCodigoEolConsulta(estudantesCpf[0].codigo_eol)
+      const codigoEol = estudantesCpf[0].codigo_eol
+      if (codigoEol === codigoEolConsulta) {
+        if (consultaParticipante.fetchStatus !== 'fetching') {
+          void consultaParticipante.refetch().catch(() => undefined)
+        }
+        return
+      }
+      setCodigoEolConsulta(codigoEol)
       return
     }
 
