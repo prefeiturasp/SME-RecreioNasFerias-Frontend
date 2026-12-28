@@ -35,6 +35,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { DialogDescription } from '@/components/ui/dialog'
 import { Field, FieldError, FieldGroup } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
+import type { ToastMensagem } from '@/contexts/contextoToast'
 import { useGetDres } from '@/hooks/useGetDres'
 import { useGetInscricao } from '@/hooks/useGetInscricao'
 import { useGetParticipanteCpf } from '@/hooks/useGetParticipanteCpf'
@@ -61,6 +62,64 @@ type AcaoEnvio = 'rascunho' | 'finalizar'
 
 function impedirBlurAntesDoClique(evento: MouseEvent<HTMLButtonElement>) {
   evento.preventDefault()
+}
+
+type OrigemBuscaParticipante = 'codigoEol' | 'cpf'
+
+function consultaParticipanteVigente(
+  origem: OrigemBuscaParticipante | null,
+  codigoEolAindaVale: boolean,
+  cpfAindaVale: boolean,
+) {
+  if (origem === 'codigoEol') return codigoEolAindaVale
+  if (origem === 'cpf') return cpfAindaVale
+  return false
+}
+
+function limparAposFalhaConsultaParticipante(
+  origem: OrigemBuscaParticipante | null,
+  codigoEol: string,
+  cpf: string | undefined,
+  limpar: (codigoEol: string, cpf: string) => void,
+) {
+  if (origem === 'cpf') {
+    limpar('', cpf ?? '')
+    return
+  }
+  limpar(codigoEol, '')
+}
+
+function cpfUsadoNaConsulta(
+  origem: OrigemBuscaParticipante | null,
+  cpfConsulta: string | undefined,
+  cpfDoFormulario: string,
+) {
+  if (origem === 'cpf') return cpfConsulta ?? ''
+  return cpfDoFormulario
+}
+
+function cpfSincronizadoDaConsulta(
+  origem: OrigemBuscaParticipante | null,
+  cpfConsulta: string | undefined,
+) {
+  if (origem === 'cpf') return cpfConsulta ?? null
+  return null
+}
+
+function avisarEstudanteSelecionado(
+  origem: OrigemBuscaParticipante | null,
+  confirmacaoPendente: { current: boolean },
+  showToast: (mensagem: ToastMensagem) => void,
+) {
+  if (origem !== 'cpf' || !confirmacaoPendente.current) return
+  confirmacaoPendente.current = false
+  showToast({
+    id: 'estudante-selecionado',
+    title: 'Estudante selecionado com sucesso',
+    description:
+      'Os dados do estudante escolhido foram carregados na ficha de inscrição.',
+    variant: 'success',
+  })
 }
 
 const CAMPOS_DO_PARTICIPANTE_VAZIOS: Partial<FormValues> = {
@@ -572,21 +631,27 @@ export function ParticipanteForm({
     if (consultaParticipante.isFetching) return
 
     const origem = buscaVigente.current
-    if (origem === 'codigoEol') {
-      if (!consultaAindaVale('codigoEol', codigoEolConsulta)) return
-    } else if (origem === 'cpf') {
-      if (!cpfConsulta || !consultaAindaVale('cpf', cpfConsulta)) return
-    } else {
+    const cpfAindaVale = Boolean(
+      cpfConsulta && consultaAindaVale('cpf', cpfConsulta),
+    )
+    if (
+      !consultaParticipanteVigente(
+        origem,
+        consultaAindaVale('codigoEol', codigoEolConsulta),
+        cpfAindaVale,
+      )
+    ) {
       return
     }
 
     if (consultaParticipante.isError) {
       confirmacaoEstudantePendente.current = false
-      if (origem === 'cpf') {
-        limparCamposDoParticipante('', cpfConsulta)
-      } else {
-        limparCamposDoParticipante(codigoEolConsulta, '')
-      }
+      limparAposFalhaConsultaParticipante(
+        origem,
+        codigoEolConsulta,
+        cpfConsulta,
+        limparCamposDoParticipante,
+      )
       return
     }
 
@@ -594,19 +659,10 @@ export function ParticipanteForm({
 
     preencherComParticipante(
       consultaParticipante.data,
-      origem === 'cpf' ? cpfConsulta : form.getValues('cpf'),
+      cpfUsadoNaConsulta(origem, cpfConsulta, form.getValues('cpf')),
     )
-    setCpfSincronizado(origem === 'cpf' ? (cpfConsulta ?? null) : null)
-    if (origem === 'cpf' && confirmacaoEstudantePendente.current) {
-      confirmacaoEstudantePendente.current = false
-      showToast({
-        id: 'estudante-selecionado',
-        title: 'Estudante selecionado com sucesso',
-        description:
-          'Os dados do estudante escolhido foram carregados na ficha de inscrição.',
-        variant: 'success',
-      })
-    }
+    setCpfSincronizado(cpfSincronizadoDaConsulta(origem, cpfConsulta))
+    avisarEstudanteSelecionado(origem, confirmacaoEstudantePendente, showToast)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as funções só usam form e setters estáveis; incluí-las reexecutaria o efeito a cada render
   }, [
     codigoEolConsulta,
