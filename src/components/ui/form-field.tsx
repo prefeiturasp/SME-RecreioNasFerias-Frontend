@@ -30,6 +30,7 @@ type FormFieldBaseProps<
   control: Control<TFieldValues>
   name: TName
   label?: string | ReactNode
+  labelAccessory?: ReactNode
   labelClassName?: string
   hideError?: boolean
   readOnly?: boolean
@@ -144,6 +145,7 @@ export function FormField<
     control,
     name,
     label,
+    labelAccessory,
     labelClassName = 'font-bold',
     hideError = false,
     readOnly = false,
@@ -158,13 +160,16 @@ export function FormField<
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
           {label && (
-            <FieldLabel
-              id={`${fieldId}-rotulo`}
-              htmlFor={fieldId}
-              className={labelClassName}
-            >
-              {label}
-            </FieldLabel>
+            <div className="flex w-fit items-center gap-1">
+              <FieldLabel
+                id={`${fieldId}-rotulo`}
+                htmlFor={fieldId}
+                className={labelClassName}
+              >
+                {label}
+              </FieldLabel>
+              {labelAccessory}
+            </div>
           )}
 
           {renderInput(props, field, readOnly)}
@@ -396,8 +401,7 @@ function TextareaField<
           ? (event) => {
               const textarea = event.currentTarget
               textarea.style.height = 'auto'
-              const alturaBordas =
-                textarea.offsetHeight - textarea.clientHeight
+              const alturaBordas = textarea.offsetHeight - textarea.clientHeight
               textarea.style.height = `${textarea.scrollHeight + alturaBordas}px`
             }
           : undefined
