@@ -107,6 +107,12 @@ const COLUNAS = [
     renderizar: (servidor) =>
       servidor.perfis.map((perfil) => perfil.nome).join(', ') || '-',
   },
+  {
+    id: 'is_active',
+    rotulo: 'Status',
+    valorOrdenacao: (servidor) => (servidor.is_active ? 'ativo' : 'inativo'),
+    renderizar: (servidor) => (servidor.is_active ? 'Ativo' : 'Inativo'),
+  },
 ] as const satisfies readonly DefinicaoColuna<ServidorApi>[]
 
 export function TabelaServidores() {

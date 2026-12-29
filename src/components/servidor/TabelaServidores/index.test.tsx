@@ -46,6 +46,7 @@ const servidorBase: ServidorApi = {
     { codigo: 'GESTOR', nome: 'Gestor' },
     { codigo: 'AUDITOR', nome: 'Auditor' },
   ],
+  is_active: true,
 }
 
 function configurarStore(
@@ -273,6 +274,7 @@ describe('TabelaServidores', () => {
       cpf: null as unknown as string,
       cpf_anonimizado: null as unknown as string,
       perfis: [],
+      is_active: true,
     }
 
     vi.mocked(useGetServidores).mockReturnValue({

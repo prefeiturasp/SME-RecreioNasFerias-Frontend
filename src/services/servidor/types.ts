@@ -30,6 +30,7 @@ export type ServidorApi = {
     codigo: string
     nome: string
   }[]
+  is_active: boolean
 }
 
 export type FiltrosServidores = {
@@ -39,6 +40,7 @@ export type FiltrosServidores = {
   cargo: string
   email: string
   perfil_acesso: string
+  status: string
 }
 
 export const FILTROS_LISTAGEM_SERVIDORES_INICIAIS: FiltrosServidores = {
@@ -48,6 +50,7 @@ export const FILTROS_LISTAGEM_SERVIDORES_INICIAIS: FiltrosServidores = {
   cargo: '',
   email: '',
   perfil_acesso: '',
+  status: '',
 }
 
 export type ServidoresPaginados = {
