@@ -5,6 +5,8 @@ import { format } from 'date-fns'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { Toaster } from '@/components/ui/toaster'
+import { ToastProvider } from '@/contexts/ToastContext'
 import { ProvedorEstadoMenuLateral } from '@/contexts/EstadoMenuLateralContext'
 import { api } from '@/services/api/http'
 import {
@@ -45,9 +47,12 @@ function renderPagina(perfil = 'ADMINISTRADOR_COCEU') {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <TooltipProvider>
-          <ProvedorEstadoMenuLateral>
-            <PaginaGestaoNaoServidor />
-          </ProvedorEstadoMenuLateral>
+          <ToastProvider>
+            <ProvedorEstadoMenuLateral>
+              <PaginaGestaoNaoServidor />
+              <Toaster />
+            </ProvedorEstadoMenuLateral>
+          </ToastProvider>
         </TooltipProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -169,29 +174,76 @@ describe('PaginaGestaoNaoServidor', () => {
     ).toBeInTheDocument()
   })
 
-  it.each(['ADMINISTRADOR_COCEU', 'GESTOR_DICEU'])(
-    'permite consultar o perfil solicitado como %s',
-    async (perfil) => {
-      const usuario = userEvent.setup()
-      renderPagina(perfil)
+  async function abrirSolicitacao(perfil = 'ADMINISTRADOR_COCEU') {
+    const usuario = userEvent.setup()
+    renderPagina(perfil)
+    await usuario.click(
+      await screen.findByRole('button', {
+        name: `Consultar perfil de ${solicitacao.nome_completo}`,
+      }),
+    )
+    const modal = within(screen.getByRole('dialog'))
+    expect(modal.getByText(solicitacao.cpf_anonimizado)).toBeInTheDocument()
+    return { usuario, modal }
+  }
 
-      await usuario.click(
-        await screen.findByRole('button', {
-          name: `Consultar perfil de ${solicitacao.nome_completo}`,
-        }),
-      )
-      const modal = screen.getByRole('dialog')
-      const campoPerfil = within(modal).getByRole('textbox', { name: 'Perfil' })
-      expect(campoPerfil).toHaveValue('Rede Parceira')
-      expect(campoPerfil).toHaveAttribute('readonly')
-      expect(
-        within(modal).getByText(solicitacao.cpf_anonimizado),
-      ).toBeInTheDocument()
-      expect(
-        within(modal).queryByRole('button', { name: 'Salvar' }),
-      ).not.toBeInTheDocument()
-      await usuario.click(within(modal).getByRole('button', { name: 'Fechar' }))
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    },
-  )
+  it('permite ao gestor DICEU apenas consultar o perfil', async () => {
+    const { usuario, modal } = await abrirSolicitacao('GESTOR_DICEU')
+    const campoPerfil = modal.getByRole('textbox', { name: 'Perfil' })
+    expect(campoPerfil).toHaveValue('Rede Parceira')
+    expect(campoPerfil).toHaveAttribute('readonly')
+    expect(
+      modal.queryByRole('button', { name: 'Salvar' }),
+    ).not.toBeInTheDocument()
+    await usuario.click(modal.getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('salva o novo perfil e atualiza a listagem para o administrador COCEU', async () => {
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} })
+    const { usuario, modal } = await abrirSolicitacao()
+    const perfil = modal.getByRole('combobox', { name: 'Perfil' })
+    const salvar = modal.getByRole('button', { name: 'Salvar' })
+    expect(perfil).toHaveTextContent('Rede Parceira')
+    expect(salvar).toBeDisabled()
+    expect(modal.getByRole('button', { name: 'Aprovar' })).toBeDisabled()
+    await usuario.click(perfil)
+    await usuario.click(screen.getByRole('option', { name: 'Gestor de Polo' }))
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        count: 1,
+        results: [
+          {
+            ...solicitacao,
+            perfil_requerido: 'GESTOR_POLO',
+            perfil_requerido_label: 'Gestor de Polo',
+          },
+        ],
+      },
+    })
+    await usuario.click(salvar)
+    expect(patch).toHaveBeenCalledWith(`${URL}${solicitacao.uuid}/`, {
+      perfil_requerido: 'GESTOR_POLO',
+    })
+    expect(
+      await screen.findByText('Perfil salvo com sucesso!'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Gestor de Polo')).toBeInTheDocument()
+  })
+
+  it('mantém o modal aberto em caso de erro e permite cancelar', async () => {
+    vi.spyOn(api, 'patch').mockRejectedValue({
+      response: { data: { detail: 'Não foi possível salvar o perfil.' } },
+    })
+    const { usuario, modal } = await abrirSolicitacao()
+    await usuario.click(modal.getByRole('combobox', { name: 'Perfil' }))
+    await usuario.click(screen.getByRole('option', { name: 'Gestor de Polo' }))
+    await usuario.click(modal.getByRole('button', { name: 'Salvar' }))
+    expect(
+      await modal.findByText('Não foi possível salvar o perfil.'),
+    ).toBeInTheDocument()
+    await usuario.click(modal.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })

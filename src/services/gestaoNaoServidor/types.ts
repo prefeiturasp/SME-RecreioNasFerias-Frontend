@@ -1,5 +1,6 @@
+export const PERFIS_EDICAO_SOLICITACOES = ['ADMINISTRADOR_COCEU'] as const
 export const PERFIS_GESTAO_SOLICITACOES = [
-  'ADMINISTRADOR_COCEU',
+  ...PERFIS_EDICAO_SOLICITACOES,
   'GESTOR_DICEU',
 ] as const
 
@@ -10,6 +11,7 @@ export type SolicitacaoCadastroNaoServidorPendente = {
   email: string
   dre_nome: string
   nome_unidade_com_sigla_tipo_escola: string
+  perfil_requerido: string
   perfil_requerido_label: string
   criado_em_label: string
 }
