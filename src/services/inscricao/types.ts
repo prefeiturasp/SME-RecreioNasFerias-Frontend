@@ -220,3 +220,13 @@ export type ParticipanteEol = {
   unidade_educacional_tipo: string
   idade: number | null
 }
+
+export type EstudanteCpf = {
+  codigo_eol: string
+  nome_participante: string
+  data_nascimento: string
+  inscricao_uuid: string | null
+  status: StatusInscricao | null
+  situacao: string
+  selecionavel: boolean
+}

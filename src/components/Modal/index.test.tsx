@@ -10,8 +10,7 @@ const { preventDefaultMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/components/ui/dialog', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@/components/ui/dialog')>()
+  const actual = await importOriginal<typeof import('@/components/ui/dialog')>()
 
   return {
     ...actual,
@@ -114,6 +113,7 @@ describe('Modal', () => {
         aberto
         titulo="Declaração"
         tituloClassName="titulo-personalizado"
+        cabecalhoClassName="cabecalho-personalizado"
         className="modal-personalizado"
         onOpenChange={vi.fn()}
       >
@@ -126,6 +126,11 @@ describe('Modal', () => {
     expect(screen.getByRole('heading', { name: 'Declaração' })).toHaveClass(
       'titulo-personalizado',
     )
+    expect(
+      screen
+        .getByRole('heading', { name: 'Declaração' })
+        .closest('[data-slot="dialog-header"]'),
+    ).toHaveClass('cabecalho-personalizado')
     expect(screen.getByText('Conteúdo em elemento')).toBeInTheDocument()
     expect(dialogo.querySelector('[data-slot="dialog-footer"]')).toBeNull()
   })
