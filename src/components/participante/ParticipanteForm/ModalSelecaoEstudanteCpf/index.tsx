@@ -47,8 +47,10 @@ export function ModalSelecaoEstudanteCpf({
     <Modal
       aberto={aberto}
       titulo="Selecione o estudante para inscrição"
-      tituloClassName="text-xl font-bold leading-tight font-sans"
-      className="sm:max-w-lg"
+      tituloClassName="pr-10 font-sans text-xl font-semibold leading-6 text-[#333333]"
+      className="gap-6 sm:max-w-[600px] [&_[data-slot=dialog-close]]:top-4 [&_[data-slot=dialog-close]]:right-4"
+      cabecalhoClassName="-mt-4 flex h-[57px] flex-row items-center border-b border-[#F0F0F0] bg-white"
+      acoesClassName="border-t-0 bg-background"
       exibirBotaoFechar
       fecharAoClicarFora={false}
       onOpenChange={(proximoAberto) => {
@@ -68,7 +70,7 @@ export function ModalSelecaoEstudanteCpf({
       }
     >
       <>
-        <DialogDescription className="space-y-2 text-sm text-foreground">
+        <DialogDescription className="space-y-2 text-base leading-none font-normal text-[#333333]">
           <span className="block">
             Identificamos mais de um estudante vinculado ao CPF informado.
           </span>
@@ -80,13 +82,14 @@ export function ModalSelecaoEstudanteCpf({
         <RadioGroup
           value={codigoSelecionado}
           onValueChange={setCodigoSelecionado}
-          className="mt-4 flex max-h-80 flex-col gap-3 overflow-y-auto"
+          className="flex max-h-80 flex-col gap-6 overflow-y-auto"
           aria-label="Estudantes vinculados ao CPF do responsável"
         >
           {estudantes.map((estudante) => (
             <CartaoEstudanteCpf
               key={estudante.codigo_eol}
               estudante={estudante}
+              onSelecionar={setCodigoSelecionado}
             />
           ))}
         </RadioGroup>

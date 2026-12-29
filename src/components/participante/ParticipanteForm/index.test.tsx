@@ -2014,6 +2014,32 @@ describe('ParticipanteForm', () => {
     expect(modal).toHaveTextContent(
       'Identificamos mais de um estudante vinculado ao CPF informado.',
     )
+    expect(modal).toHaveClass('gap-6')
+    expect(
+      screen.getByRole('heading', {
+        name: /selecione o estudante para inscrição/i,
+      }),
+    ).toHaveClass('text-xl', 'font-semibold', 'leading-6')
+    expect(
+      screen
+        .getByRole('heading', {
+          name: /selecione o estudante para inscrição/i,
+        })
+        .closest('[data-slot="dialog-header"]'),
+    ).toHaveClass('border-b', 'border-[#F0F0F0]')
+    expect(
+      screen.getByText(
+        'Identificamos mais de um estudante vinculado ao CPF informado.',
+      ).parentElement,
+    ).toHaveClass('text-base', 'leading-none', 'text-[#333333]')
+    expect(
+      screen.getByText(/para qual estudante você deseja realizar a inscrição/i),
+    ).toHaveClass('font-semibold')
+    expect(
+      screen.getByRole('radiogroup', {
+        name: /estudantes vinculados ao cpf do responsável/i,
+      }),
+    ).toHaveClass('gap-6')
     expect(modal).toHaveTextContent('ANNA JULIA ARAUJO SA')
     expect(modal).toHaveTextContent('Código EOL: 123456')
     expect(modal).toHaveTextContent('Data de nascimento: 16/10/2013')
@@ -2031,6 +2057,30 @@ describe('ParticipanteForm', () => {
     expect(
       screen.getByRole('radio', { name: 'PEDRO HENRIQUE DA SILVA' }),
     ).toBeDisabled()
+    expect(
+      screen
+        .getByRole('radio', { name: 'ANNA JULIA ARAUJO SA' })
+        .closest('[data-slot="label"]'),
+    ).toHaveClass('border-input-border-muted')
+    expect(screen.getByText('Disponível para inscrição')).toHaveClass(
+      'border-[#5EE9B5]',
+      'bg-[#D0FAE5]',
+      'text-emerald-700',
+    )
+    expect(screen.getByText('Inscrição realizada')).toHaveClass(
+      'border-input-border-muted',
+      'bg-main-background',
+    )
+    expect(screen.getByText('Inscrição realizada')).not.toHaveClass('bg-muted')
+    expect(screen.getByText('Inscrição Rascunho')).toHaveClass(
+      'border-input-border-muted',
+      'bg-main-background',
+    )
+    expect(screen.getByText('Inscrição Rascunho')).not.toHaveClass('bg-muted')
+    await usuario.click(screen.getByText('MARIA EDUARDA DA SILVA'))
+    expect(
+      screen.getByRole('radio', { name: 'MARIA EDUARDA DA SILVA' }),
+    ).not.toBeChecked()
     expect(
       screen.getByRole('button', { name: /continuar inscrição/i }),
     ).toBeDisabled()
@@ -2069,9 +2119,10 @@ describe('ParticipanteForm', () => {
     await screen.findByRole('dialog', {
       name: /selecione o estudante para inscrição/i,
     })
-    await usuario.click(
+    await usuario.click(screen.getByText('ANNA JULIA ARAUJO SA'))
+    expect(
       screen.getByRole('radio', { name: 'ANNA JULIA ARAUJO SA' }),
-    )
+    ).toBeChecked()
     expect(
       screen.getByRole('button', { name: /continuar inscrição/i }),
     ).toBeEnabled()
