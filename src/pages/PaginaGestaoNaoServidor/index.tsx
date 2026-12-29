@@ -91,7 +91,7 @@ export default function PaginaGestaoNaoServidor() {
                   value="pendencias"
                   className="flex flex-1 items-center justify-between gap-3 h-auto rounded-t-sm rounded-b-none border border-input border-b-0 bg-background px-4 py-3 text-base font-bold whitespace-normal data-active:text-brand-dark"
                 >
-                  Pendências de aprovação
+                  <span>Pendências de aprovação</span>
                   <span
                     className="rounded-full bg-destructive px-2 py-0.5 text-xs text-white"
                     aria-label={`${totalPendencias.data?.count ?? 0} pendências`}
