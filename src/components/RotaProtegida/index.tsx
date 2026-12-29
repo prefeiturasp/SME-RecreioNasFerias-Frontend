@@ -10,13 +10,15 @@ import { IndicadorCarregamento } from '../IndicadorCarregamento'
 type PropriedadesRotaProtegida = Readonly<{
   children: ReactNode
   permissao?: string
+  perfis?: readonly string[]
 }>
 
 export function RotaProtegida({
   children,
   permissao,
+  perfis,
 }: PropriedadesRotaProtegida) {
-  const { possuiPermissao } = usePermissoesUsuario()
+  const { possuiPermissao, possuiAlgumPerfil } = usePermissoesUsuario()
   const [verificandoAutenticacao, setVerificandoAutenticacao] = useState(
     () => !estaAutenticado(),
   )
@@ -44,7 +46,10 @@ export function RotaProtegida({
     return <Navigate to="/" replace />
   }
 
-  if (permissao && !possuiPermissao(permissao)) {
+  if (
+    (permissao && !possuiPermissao(permissao)) ||
+    (perfis && !possuiAlgumPerfil(perfis))
+  ) {
     return (
       <Navigate
         to="/inicio"

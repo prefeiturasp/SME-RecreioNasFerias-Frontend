@@ -8,6 +8,7 @@ import { useEstadoMenuLateral } from '@/contexts/useEstadoMenuLateral'
 import { usePermissoesUsuario } from '@/hooks/usePermissoesUsuario'
 import { cn } from '@/lib/utils'
 import { PERMISSOES } from '@/services/autenticacao'
+import { PERFIS_GESTAO_SOLICITACOES } from '@/services/gestaoNaoServidor/types'
 import { useLocation } from 'react-router-dom'
 import { GrupoMenu } from './GrupoMenu'
 import { IconeCartaoMenu } from './IconeCartaoMenu'
@@ -23,8 +24,7 @@ type ItemMenu = {
   rotulo: string
   caminho: string
   caminhosAtivos?: readonly string[]
-  permissao: string
-}
+} & ({ permissao: string } | { perfis: readonly string[] })
 
 const ITENS_CADASTROS: readonly ItemMenu[] = [
   {
@@ -53,6 +53,11 @@ const ITENS_CADASTROS: readonly ItemMenu[] = [
     caminhosAtivos: ['/cadastrar-servidor', '/editar-servidor'],
     permissao: PERMISSOES.visualizarUsuarios,
   },
+  {
+    rotulo: 'Gestão de Acessos da Rede Parceira',
+    caminho: '/gestao-nao-servidor',
+    perfis: PERFIS_GESTAO_SOLICITACOES,
+  },
 ]
 
 const ITENS_INSCRICOES: readonly ItemMenu[] = [
@@ -68,13 +73,13 @@ const MENU_TRANSITION_MS = 200
 
 export function MenuLateral() {
   const location = useLocation()
-  const { possuiPermissao } = usePermissoesUsuario()
-  const subitensCadastros = ITENS_CADASTROS.filter((item) =>
-    possuiPermissao(item.permissao),
-  )
-  const subitensInscricoes = ITENS_INSCRICOES.filter((item) =>
-    possuiPermissao(item.permissao),
-  )
+  const { possuiPermissao, possuiAlgumPerfil } = usePermissoesUsuario()
+  const itemPermitido = (item: ItemMenu) =>
+    'perfis' in item
+      ? possuiAlgumPerfil(item.perfis)
+      : possuiPermissao(item.permissao)
+  const subitensCadastros = ITENS_CADASTROS.filter(itemPermitido)
+  const subitensInscricoes = ITENS_INSCRICOES.filter(itemPermitido)
   const {
     menuAberto,
     abrirMenu: abrirMenuGlobal,

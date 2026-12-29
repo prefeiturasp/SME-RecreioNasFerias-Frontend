@@ -179,6 +179,36 @@ describe('MenuLateral', () => {
     ).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['ADMINISTRADOR_COCEU', true],
+    ['GESTOR_DICEU', true],
+    ['GESTOR_POLO', false],
+  ])(
+    'exibe a gestão de acessos conforme o perfil %s',
+    async (perfil, permitido) => {
+      definirSessaoAutenticacao({
+        token: 'eyJ-token',
+        rf: '1234567',
+        nome: 'USUARIO TESTE',
+        descricaoCargo: 'CARGO TESTE',
+        perfis: [perfil],
+        permissoes: [PERMISSOES.visualizarUsuarios],
+      })
+      const usuario = userEvent.setup()
+      renderMenuLateral()
+      await abrirMenuCompleto(usuario)
+
+      const link = screen.queryByRole('link', {
+        name: 'Gestão de Acessos da Rede Parceira',
+      })
+      if (permitido) {
+        expect(link).toHaveAttribute('href', '/gestao-nao-servidor')
+      } else {
+        expect(link).not.toBeInTheDocument()
+      }
+    },
+  )
+
   it('renderiza o grupo Inscrições com o subitem Inscrições de Participantes', async () => {
     const usuario = userEvent.setup()
     renderMenuLateral()

@@ -70,4 +70,37 @@ describe('RotaProtegida', () => {
 
     expect(screen.getByText(/área restrita/i)).toBeInTheDocument()
   })
+
+  it.each([
+    ['ADMINISTRADOR_COCEU', 'Área restrita'],
+    ['GESTOR_DICEU', 'Área restrita'],
+    ['GESTOR_POLO', 'Acesso negado'],
+  ])('restringe a gestão de acessos ao perfil %s', (perfil, mensagem) => {
+    definirSessaoAutenticacao({
+      token: 'eyJ-token',
+      rf: '1234567',
+      nome: 'USUARIO TESTE',
+      descricaoCargo: 'CARGO',
+      perfis: [perfil],
+      permissoes: [],
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/gestao-nao-servidor']}>
+        <Routes>
+          <Route
+            path="/gestao-nao-servidor"
+            element={
+              <RotaProtegida perfis={['ADMINISTRADOR_COCEU', 'GESTOR_DICEU']}>
+                <p>Área restrita</p>
+              </RotaProtegida>
+            }
+          />
+          <Route path="/inicio" element={<p>Acesso negado</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(mensagem)).toBeInTheDocument()
+  })
 })
