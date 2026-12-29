@@ -1,3 +1,7 @@
+const perfisEdicaoSolicitacoes = ['ADMINISTRADOR_COCEU'] as const
+
+export type Permissao = string | { perfis: readonly string[] }
+
 export const PERMISSOES = {
   visualizarEdicoes: 'core.visualizar_edicoes',
   criarEdicoes: 'core.criar_edicoes',
@@ -12,4 +16,8 @@ export const PERMISSOES = {
   visualizarInscricoesParticipantes: 'core.visualizar_inscricoes_participantes',
   criarInscricoesParticipantes: 'core.criar_inscricoes_participantes',
   editarInscricoesParticipantes: 'core.editar_inscricoes_participantes',
-} as const
+  visualizarSolicitacoesCadastro: {
+    perfis: [...perfisEdicaoSolicitacoes, 'GESTOR_DICEU'],
+  },
+  editarSolicitacoesCadastro: { perfis: perfisEdicaoSolicitacoes },
+} as const satisfies Record<string, Permissao>

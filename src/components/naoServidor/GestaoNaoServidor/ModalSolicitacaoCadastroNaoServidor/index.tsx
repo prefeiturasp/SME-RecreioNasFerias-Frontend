@@ -19,10 +19,8 @@ import { usePatchPerfilSolicitacao } from '@/hooks/usePatchPerfilSolicitacao'
 import { usePermissoesUsuario } from '@/hooks/usePermissoesUsuario'
 import { useToast } from '@/hooks/useToast'
 import { extrairMensagemDeErro } from '@/services/api/extrairMensagemDeErro'
-import {
-  PERFIS_EDICAO_SOLICITACOES,
-  type SolicitacaoCadastroNaoServidorPendente,
-} from '@/services/gestaoNaoServidor/types'
+import { PERMISSOES } from '@/services/autenticacao'
+import type { SolicitacaoCadastroNaoServidorPendente } from '@/services/gestaoNaoServidor/types'
 
 export function ModalSolicitacaoCadastroNaoServidor({
   solicitacao,
@@ -31,8 +29,8 @@ export function ModalSolicitacaoCadastroNaoServidor({
   solicitacao: SolicitacaoCadastroNaoServidorPendente
   onFechar: () => void
 }>) {
-  const { possuiAlgumPerfil } = usePermissoesUsuario()
-  const podeEditar = possuiAlgumPerfil(PERFIS_EDICAO_SOLICITACOES)
+  const { possuiPermissao } = usePermissoesUsuario()
+  const podeEditar = possuiPermissao(PERMISSOES.editarSolicitacoesCadastro)
   const [perfil, setPerfil] = useState(solicitacao.perfil_requerido)
   const atualizar = usePatchPerfilSolicitacao(solicitacao.uuid)
   const { showToast } = useToast()

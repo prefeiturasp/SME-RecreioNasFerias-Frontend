@@ -37,6 +37,18 @@ vi.mock('../services/polo/listarPolos', () => ({
   }),
 }))
 
+vi.mock(
+  '../services/gestaoNaoServidor/listarSolicitacoesCadastroNaoServidor',
+  () => ({
+    listarSolicitacoesCadastroNaoServidor: vi.fn().mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    }),
+  }),
+)
+
 vi.mock('../services/dre/listarDres', () => ({
   listarDres: vi.fn().mockResolvedValue([]),
 }))
@@ -504,6 +516,36 @@ describe('RotasAplicacao', () => {
       Boolean(screen.queryByRole('heading', { name: /editar servidor/i })),
     ).toBe(permitido)
   })
+
+  it.each([
+    ['ADMINISTRADOR_COCEU', true],
+    ['GESTOR_DICEU', true],
+    ['GESTOR_POLO', false],
+  ])(
+    'valida o acesso à gestão de não servidores para %s',
+    (perfil, permitido) => {
+      definirSessaoAutenticacao({
+        token: 'eyJ-token',
+        rf: '1234567',
+        nome: 'USUARIO TESTE',
+        descricaoCargo: 'CARGO TESTE',
+        perfis: [perfil],
+        permissoes: [PERMISSOES.visualizarUsuarios],
+      })
+
+      renderRotas('/gestao-nao-servidor')
+
+      const titulo = screen.queryByRole('heading', {
+        name: 'Gestão de Acessos da Rede Parceira',
+      })
+      expect(Boolean(titulo)).toBe(permitido)
+      if (!permitido) {
+        expect(
+          screen.getByRole('navigation', { name: /mapa do site/i }),
+        ).toHaveTextContent('Início')
+      }
+    },
+  )
 
   it('renderiza a página Cadastrar servidor na rota /cadastrar-servidor quando autenticado', async () => {
     definirSessaoAutenticacao({

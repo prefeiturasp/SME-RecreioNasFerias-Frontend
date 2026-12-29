@@ -14,6 +14,7 @@ import {
   limparSessaoAutenticacao,
 } from '@/services/autenticacao'
 import type { ParametrosPendencias } from '@/services/gestaoNaoServidor/types'
+import { useGestaoNaoServidorStore } from '@/stores/useGestaoNaoServidorStore'
 import PaginaGestaoNaoServidor from './index'
 
 const URL = '/api/v1/solicitacoes-cadastro/nao-servidor/'
@@ -61,6 +62,10 @@ function renderPagina(perfil = 'ADMINISTRADOR_COCEU') {
 
 describe('PaginaGestaoNaoServidor', () => {
   beforeEach(() => {
+    useGestaoNaoServidorStore.setState(
+      useGestaoNaoServidorStore.getInitialState(),
+      true,
+    )
     vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
       if (url === '/api/v1/polos/dres/') {
         return {
@@ -132,6 +137,7 @@ describe('PaginaGestaoNaoServidor', () => {
     const usuario = userEvent.setup()
     renderPagina()
     await screen.findByText(solicitacao.nome_completo)
+    await usuario.click(screen.getByRole('button', { name: 'Próxima página' }))
 
     expect(
       screen.getByPlaceholderText('Selecione primeiro uma DRE'),
@@ -163,6 +169,7 @@ describe('PaginaGestaoNaoServidor', () => {
       }),
     )
     expect(screen.getByText('21')).toBeInTheDocument()
+    expect(useGestaoNaoServidorStore.getState().paginaAtual).toBe(1)
     expect(api.get).toHaveBeenCalledWith(
       '/api/v1/polos/unidades-da-dre/?codigo_dre=108100',
     )

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { AlertaErroApi } from '@/components/AlertaErroApi'
 import { CampoFiltroCombobox } from '@/components/CampoFiltroCombobox'
 import { CollapsibleFilter } from '@/components/CollapsibleFilter'
@@ -9,21 +10,41 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useGetDres } from '@/hooks/useGetDres'
 import { useGetUnidadesDaDre } from '@/hooks/useGetUnidadesDaDre'
-import {
-  FILTROS_PENDENCIAS_INICIAIS,
-  type FiltrosPendencias as Filtros,
-} from '@/services/gestaoNaoServidor/types'
+import type { FiltrosPendencias as Filtros } from '@/services/gestaoNaoServidor/types'
+import { useGestaoNaoServidorStore } from '@/stores/useGestaoNaoServidorStore'
 
-export function FiltrosPendencias({
-  onFiltrar,
-}: Readonly<{ onFiltrar: (filtros: Filtros) => void }>) {
-  const [filtros, setFiltros] = useState(FILTROS_PENDENCIAS_INICIAIS)
+export function FiltrosPendencias() {
+  const { filtros, definirFiltros, aplicarFiltros, limparFiltros } =
+    useGestaoNaoServidorStore(
+      useShallow((estado) => ({
+        filtros: estado.filtros,
+        definirFiltros: estado.definirFiltros,
+        aplicarFiltros: estado.aplicarFiltros,
+        limparFiltros: estado.limparFiltros,
+      })),
+    )
   const dres = useGetDres()
   const unidades = useGetUnidadesDaDre(filtros.dre_codigo)
 
-  function limparFiltros() {
-    setFiltros(FILTROS_PENDENCIAS_INICIAIS)
-    onFiltrar(FILTROS_PENDENCIAS_INICIAIS)
+  const opcoesDres = useMemo(
+    () =>
+      dres.data?.map((dre) => ({
+        value: dre.codigo_dre,
+        label: dre.nome_dre,
+      })) ?? [],
+    [dres.data],
+  )
+  const opcoesUnidades = useMemo(
+    () =>
+      unidades.data?.map((unidade) => ({
+        value: unidade.codigo_eol,
+        label: `${unidade.sigla_tipo_escola} ${unidade.nome_escola}`.trim(),
+      })) ?? [],
+    [unidades.data],
+  )
+
+  function atualizarCampo(campo: keyof Filtros, valor: string) {
+    definirFiltros({ ...filtros, [campo]: valor })
   }
 
   return (
@@ -40,9 +61,7 @@ export function FiltrosPendencias({
               placeholder="Filtre por nome"
               className="h-10! rounded-sm border-input-border-muted"
               value={filtros.nome}
-              onChange={(evento) =>
-                setFiltros({ ...filtros, nome: evento.target.value })
-              }
+              onChange={(evento) => atualizarCampo('nome', evento.target.value)}
             />
           </div>
           <CampoFiltroCombobox
@@ -50,12 +69,13 @@ export function FiltrosPendencias({
             rotulo="DRE"
             placeholder="Selecione uma DRE"
             valor={filtros.dre_codigo}
-            opcoes={(dres.data ?? []).map((dre) => ({
-              value: dre.codigo_dre,
-              label: dre.nome_dre,
-            }))}
+            opcoes={opcoesDres}
             onValorChange={(valor) =>
-              setFiltros({ ...filtros, dre_codigo: valor, unidade_codigo: '' })
+              definirFiltros({
+                ...filtros,
+                dre_codigo: valor,
+                unidade_codigo: '',
+              })
             }
           />
           <CampoFiltroCombobox
@@ -68,14 +88,8 @@ export function FiltrosPendencias({
                 : 'Selecione primeiro uma DRE'
             }
             valor={filtros.unidade_codigo}
-            opcoes={(unidades.data ?? []).map((unidade) => ({
-              value: unidade.codigo_eol,
-              label:
-                `${unidade.sigla_tipo_escola} ${unidade.nome_escola}`.trim(),
-            }))}
-            onValorChange={(valor) =>
-              setFiltros({ ...filtros, unidade_codigo: valor })
-            }
+            opcoes={opcoesUnidades}
+            onValorChange={(valor) => atualizarCampo('unidade_codigo', valor)}
           />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="filtro-data" className="font-bold">
@@ -86,9 +100,7 @@ export function FiltrosPendencias({
               value={filtros.data_solicitacao}
               placeholder="DD/MM/AAAA"
               className="h-10! rounded-sm border-input-border-muted"
-              onChange={(valor) =>
-                setFiltros({ ...filtros, data_solicitacao: valor })
-              }
+              onChange={(valor) => atualizarCampo('data_solicitacao', valor)}
             />
           </div>
           <div className="flex flex-wrap items-end justify-end gap-2 md:col-span-2 xl:col-span-2">
@@ -99,9 +111,7 @@ export function FiltrosPendencias({
               type="button"
               variant="outline"
               className="h-10 rounded-sm border-brand-dark text-brand-dark"
-              onClick={() =>
-                onFiltrar({ ...filtros, nome: filtros.nome.trim() })
-              }
+              onClick={aplicarFiltros}
             >
               Filtrar Acessos
             </Button>

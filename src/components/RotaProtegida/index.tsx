@@ -3,22 +3,21 @@ import { Navigate } from 'react-router-dom'
 import { usePermissoesUsuario } from '@/hooks/usePermissoesUsuario'
 import {
   estaAutenticado,
+  type Permissao,
   restaurarSessaoAutenticacao,
 } from '../../services/autenticacao'
 import { IndicadorCarregamento } from '../IndicadorCarregamento'
 
 type PropriedadesRotaProtegida = Readonly<{
   children: ReactNode
-  permissao?: string
-  perfis?: readonly string[]
+  permissao?: Permissao
 }>
 
 export function RotaProtegida({
   children,
   permissao,
-  perfis,
 }: PropriedadesRotaProtegida) {
-  const { possuiPermissao, possuiAlgumPerfil } = usePermissoesUsuario()
+  const { possuiPermissao } = usePermissoesUsuario()
   const [verificandoAutenticacao, setVerificandoAutenticacao] = useState(
     () => !estaAutenticado(),
   )
@@ -46,10 +45,7 @@ export function RotaProtegida({
     return <Navigate to="/" replace />
   }
 
-  if (
-    (permissao && !possuiPermissao(permissao)) ||
-    (perfis && !possuiAlgumPerfil(perfis))
-  ) {
+  if (permissao && !possuiPermissao(permissao)) {
     return (
       <Navigate
         to="/inicio"

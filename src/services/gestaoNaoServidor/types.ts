@@ -1,9 +1,3 @@
-export const PERFIS_EDICAO_SOLICITACOES = ['ADMINISTRADOR_COCEU'] as const
-export const PERFIS_GESTAO_SOLICITACOES = [
-  ...PERFIS_EDICAO_SOLICITACOES,
-  'GESTOR_DICEU',
-] as const
-
 export type SolicitacaoCadastroNaoServidorPendente = {
   uuid: string
   nome_completo: string
