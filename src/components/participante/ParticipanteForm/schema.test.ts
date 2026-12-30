@@ -539,7 +539,7 @@ describe('ParticipanteForm schema', () => {
     expect(formSchemaRascunho.safeParse(rascunhoRede).success).toBe(true)
   })
 
-  it('exige saída, retirada e piscina ao finalizar estudante da rede', () => {
+  it('exige saída e piscina ao finalizar estudante da rede sem respostas', () => {
     const resultado = formSchema.safeParse({
       ...vazio,
       grupo: 'BERCARIO_I',
@@ -555,11 +555,28 @@ describe('ParticipanteForm schema', () => {
     expect(resultado.success).toBe(false)
     if (resultado.success) return
     expect(resultado.error.issues.map((issue) => issue.path[0])).toEqual(
-      expect.arrayContaining([
-        'podeIrEmboraSozinho',
-        'responsavelRetirada',
-        'autorizaUsoPiscina',
-      ]),
+      expect.arrayContaining(['podeIrEmboraSozinho', 'autorizaUsoPiscina']),
+    )
+  })
+
+  it('exige responsável pela retirada quando o estudante não sai sozinho', () => {
+    const resultado = formSchema.safeParse({
+      ...vazio,
+      grupo: 'BERCARIO_I',
+      tipoEstudante: 'ESTUDANTE_DA_REDE',
+      cpf: '12345678901',
+      telefone1: '11999999999',
+      email: 'ana@email.com',
+      dreCodigoEol: 'dre',
+      polo: 'polo',
+      podeIrEmboraSozinho: 'nao',
+      responsavelRetirada: '   ',
+    })
+
+    expect(resultado.success).toBe(false)
+    if (resultado.success) return
+    expect(resultado.error.issues.map((issue) => issue.path[0])).toContain(
+      'responsavelRetirada',
     )
   })
 
@@ -641,7 +658,7 @@ describe('ParticipanteForm schema', () => {
     expect(formSchemaRascunho.safeParse(rascunhoExterno).success).toBe(true)
   })
 
-  it('exige saída, retirada e piscina ao finalizar estudante externo', () => {
+  it('exige saída e piscina ao finalizar estudante externo sem respostas', () => {
     const resultado = formSchema.safeParse({
       ...vazio,
       ...externoProntoParaFinalizar,
@@ -654,11 +671,7 @@ describe('ParticipanteForm schema', () => {
     expect(resultado.success).toBe(false)
     if (resultado.success) return
     expect(resultado.error.issues.map((issue) => issue.path[0])).toEqual(
-      expect.arrayContaining([
-        'podeIrEmboraSozinho',
-        'responsavelRetirada',
-        'autorizaUsoPiscina',
-      ]),
+      expect.arrayContaining(['podeIrEmboraSozinho', 'autorizaUsoPiscina']),
     )
   })
 
