@@ -2821,6 +2821,12 @@ describe('ParticipanteForm', () => {
     expect(screen.getByLabelText(/turma \/ ano/i)).toHaveValue('7C / 7')
     expect(screen.getByLabelText(/turma \/ ano/i)).toHaveAttribute('readonly')
 
+    const podeIrEmbora = screen.getByRole('radiogroup', {
+      name: /pode ir embora sozinho/i,
+    })
+    await usuario.click(
+      within(podeIrEmbora).getByRole('radio', { name: 'Não' }),
+    )
     await usuario.type(
       screen.getByRole('textbox', {
         name: /responsável por retirar na saída/i,
@@ -2835,11 +2841,49 @@ describe('ParticipanteForm', () => {
     ).toHaveValue('')
     expect(screen.getByLabelText(/turma \/ ano/i)).toHaveValue('')
     expect(
+      screen.queryByRole('textbox', {
+        name: /responsável por retirar na saída/i,
+      }),
+    ).not.toBeInTheDocument()
+  }, 30_000)
+
+  it('limpa o responsável pela retirada ao permitir que o participante vá sozinho', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await escolherGrupo(usuario, 'Berçário I')
+    const secao = screen.getByRole('button', {
+      name: /informações por grupo/i,
+    })
+    await usuario.click(secao)
+
+    const podeIrEmbora = screen.getByRole('radiogroup', {
+      name: /pode ir embora sozinho/i,
+    })
+    await usuario.click(within(podeIrEmbora).getByRole('radio', { name: 'Não' }))
+    const responsavel = screen.getByRole('textbox', {
+      name: /responsável por retirar na saída/i,
+    })
+    await usuario.type(responsavel, 'Maria Fernanda Santos')
+
+    await usuario.click(
+      within(podeIrEmbora).getByRole('radio', { name: 'Sim' }),
+    )
+    expect(
+      screen.queryByRole('textbox', {
+        name: /responsável por retirar na saída/i,
+      }),
+    ).not.toBeInTheDocument()
+
+    await usuario.click(
+      within(podeIrEmbora).getByRole('radio', { name: 'Não' }),
+    )
+    expect(
       screen.getByRole('textbox', {
         name: /responsável por retirar na saída/i,
       }),
     ).toHaveValue('')
-  }, 30_000)
+  })
 
   it('abre a seção e impede finalizar sem as respostas da rede', async () => {
     const usuario = userEvent.setup()
@@ -2891,7 +2935,7 @@ describe('ParticipanteForm', () => {
     await waitFor(() => {
       expect(secao).toHaveAttribute('aria-expanded', 'true')
     })
-    expect(screen.getAllByText('Este campo é obrigatório.')).toHaveLength(3)
+    expect(screen.getAllByText('Este campo é obrigatório.')).toHaveLength(2)
     expect(cadastrarInscricaoMock).not.toHaveBeenCalled()
   }, 30_000)
 
@@ -3014,7 +3058,7 @@ describe('ParticipanteForm', () => {
     await waitFor(() => {
       expect(secao).toHaveAttribute('aria-expanded', 'true')
     })
-    expect(screen.getAllByText('Este campo é obrigatório.')).toHaveLength(8)
+    expect(screen.getAllByText('Este campo é obrigatório.')).toHaveLength(7)
     expect(
       screen.getByRole('radiogroup', { name: /tipo de escola/i }),
     ).toBeInTheDocument()
@@ -3032,7 +3076,6 @@ describe('ParticipanteForm', () => {
       /unidade educacional do participante/i,
       '* Turma / Ano',
       '* Ano',
-      /responsável por retirar na saída/i,
     ]) {
       expect(
         screen
