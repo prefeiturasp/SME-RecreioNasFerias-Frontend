@@ -3,6 +3,8 @@ import { IndicadorCarregamento } from '@/components/IndicadorCarregamento'
 import { Paginacao } from '@/components/Paginacao'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useGetSolicitacoesCadastroNaoServidor } from '@/hooks/useGetSolicitacoesCadastroNaoServidor'
+import { useGestaoNaoServidorStore } from '@/stores/useGestaoNaoServidorStore'
+import { useShallow } from 'zustand/react/shallow'
 import type { SolicitacaoCadastroNaoServidorPendente } from '@/services/gestaoNaoServidor/types'
 import { FiltrosPendencias } from '../FiltrosPendencias'
 import { SolicitacaoCadastroNaoServidorCard } from '../SolicitacaoCadastroNaoServidorCard'
@@ -12,8 +14,20 @@ export function TabsGestaoNaoServidor({
 }: Readonly<{
   onConsultar: (solicitacao: SolicitacaoCadastroNaoServidorPendente) => void
 }>) {
-  const { pendencias, totalDePendencias, paginacao, carregando, erro } =
-    useGetSolicitacoesCadastroNaoServidor()
+  const { data, error, isPending } = useGetSolicitacoesCadastroNaoServidor()
+  const { paginaAtual, itensPorPagina, setPaginaAtual, setItensPorPagina } =
+    useGestaoNaoServidorStore(
+      useShallow((estado) => ({
+        paginaAtual: estado.paginaAtual,
+        itensPorPagina: estado.itensPorPagina,
+        setPaginaAtual: estado.setPaginaAtual,
+        setItensPorPagina: estado.setItensPorPagina,
+      })),
+    )
+
+  const pendencias = data?.results
+  const totalDePendencias = data?.count
+  const totalPaginas = Math.ceil((totalDePendencias ?? 0) / itensPorPagina)
 
   return (
     <Tabs defaultValue="pendencias" className="gap-0">
@@ -46,8 +60,8 @@ export function TabsGestaoNaoServidor({
         className="flex flex-col gap-6 rounded-sm bg-background p-4 shadow-sm lg:p-8"
       >
         <FiltrosPendencias />
-        <AlertaErroApi erro={erro} />
-        {carregando && (
+        <AlertaErroApi erro={error} />
+        {isPending && (
           <IndicadorCarregamento mensagem="Carregando pendências..." />
         )}
         {pendencias?.length === 0 && (
@@ -67,7 +81,11 @@ export function TabsGestaoNaoServidor({
               ))}
             </div>
             <Paginacao
-              {...paginacao}
+              paginaAtual={paginaAtual}
+              totalPaginas={totalPaginas}
+              itensPorPagina={itensPorPagina}
+              onMudarPagina={setPaginaAtual}
+              onMudarItensPorPagina={setItensPorPagina}
               rotuloAcessivel="Paginação das pendências"
             />
           </>

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/toaster'
@@ -13,7 +13,10 @@ import {
   definirSessaoAutenticacao,
   limparSessaoAutenticacao,
 } from '@/services/autenticacao'
-import type { ParametrosPendencias } from '@/services/gestaoNaoServidor/types'
+import type {
+  ParametrosPendencias,
+  SolicitacaoCadastroNaoServidorPendente,
+} from '@/services/gestaoNaoServidor/types'
 import { useGestaoNaoServidorStore } from '@/stores/useGestaoNaoServidorStore'
 import PaginaGestaoNaoServidor from './index'
 
@@ -50,7 +53,10 @@ function renderPagina(perfil = 'ADMINISTRADOR_COCEU') {
         <TooltipProvider>
           <ToastProvider>
             <ProvedorEstadoMenuLateral>
-              <PaginaGestaoNaoServidor />
+              <Routes>
+                <Route path="/" element={<PaginaGestaoNaoServidor />} />
+                <Route path="/inicio" element={<h1>Início</h1>} />
+              </Routes>
               <Toaster />
             </ProvedorEstadoMenuLateral>
           </ToastProvider>
@@ -61,7 +67,10 @@ function renderPagina(perfil = 'ADMINISTRADOR_COCEU') {
 }
 
 describe('PaginaGestaoNaoServidor', () => {
+  let resultados: SolicitacaoCadastroNaoServidorPendente[]
+
   beforeEach(() => {
+    resultados = [solicitacao]
     useGestaoNaoServidorStore.setState(
       useGestaoNaoServidorStore.getInitialState(),
       true,
@@ -85,11 +94,11 @@ describe('PaginaGestaoNaoServidor', () => {
       return {
         data: {
           count: (config?.params as ParametrosPendencias | undefined)?.nome
-            ? 1
+            ? resultados.length
             : 21,
           next: null,
           previous: null,
-          results: [solicitacao],
+          results: resultados,
         },
       }
     })
@@ -139,7 +148,7 @@ describe('PaginaGestaoNaoServidor', () => {
     )
   })
 
-  it('aplica os quatro filtros e mantém o total de pendências', async () => {
+  it('aplica os quatro filtros e atualiza o total de pendências da listagem', async () => {
     const usuario = userEvent.setup()
     renderPagina()
     await screen.findByText(solicitacao.nome_completo)
@@ -176,14 +185,14 @@ describe('PaginaGestaoNaoServidor', () => {
         },
       }),
     )
-    expect(await screen.findByText('21')).toBeInTheDocument()
+    expect(await screen.findByLabelText('1 pendências')).toHaveTextContent('1')
     expect(
       screen.getByRole('button', { name: 'Próxima página' }),
     ).toBeDisabled()
     expect(useGestaoNaoServidorStore.getState().paginaAtual).toBe(1)
-    expect(api.get).toHaveBeenCalledWith(URL, {
-      params: { page: 1, page_size: 1, status: 'pendente_analise' },
-    })
+    expect(
+      vi.mocked(api.get).mock.calls.filter(([url]) => url === URL),
+    ).toHaveLength(3)
     expect(api.get).toHaveBeenCalledWith(
       '/api/v1/polos/unidades-da-dre/?codigo_dre=108100',
     )
@@ -193,6 +202,57 @@ describe('PaginaGestaoNaoServidor', () => {
     expect(
       screen.getByPlaceholderText('Selecione primeiro uma DRE'),
     ).toBeInTheDocument()
+  })
+
+  it('exibe carregamento e erro da consulta sem mostrar resultados', async () => {
+    let rejeitar!: (erro: unknown) => void
+    const consulta = new Promise<never>((_, reject) => {
+      rejeitar = reject
+    })
+    vi.mocked(api.get).mockImplementation((url) =>
+      url === URL ? consulta : Promise.resolve({ data: [] }),
+    )
+    renderPagina()
+    expect(screen.getByText('Carregando pendências...')).toBeInTheDocument()
+    expect(screen.getByLabelText('0 pendências')).toHaveTextContent('–')
+
+    rejeitar({ response: { data: { detail: 'Erro ao carregar pendências.' } } })
+    expect(
+      await screen.findByText('Erro ao carregar pendências.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Carregando pendências...'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Próxima página' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('volta à primeira página ao alterar o tamanho da página', async () => {
+    const usuario = userEvent.setup()
+    renderPagina()
+    await screen.findByText(solicitacao.nome_completo)
+    await usuario.click(screen.getByRole('button', { name: 'Próxima página' }))
+    await screen.findByText(solicitacao.nome_completo)
+
+    await usuario.click(
+      screen.getByRole('combobox', { name: 'Itens por página' }),
+    )
+    await usuario.click(screen.getByRole('option', { name: '20' }))
+
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(URL, {
+        params: { page: 1, page_size: 20, status: 'pendente_analise' },
+      }),
+    )
+    expect(useGestaoNaoServidorStore.getState().paginaAtual).toBe(1)
+  })
+
+  it('volta para a página inicial', async () => {
+    const usuario = userEvent.setup()
+    renderPagina()
+    await usuario.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(screen.getByRole('heading', { name: 'Início' })).toBeInTheDocument()
   })
 
   async function abrirSolicitacao(perfil = 'ADMINISTRADOR_COCEU') {
@@ -207,6 +267,33 @@ describe('PaginaGestaoNaoServidor', () => {
     expect(modal.getByText(solicitacao.cpf_anonimizado)).toBeInTheDocument()
     return { usuario, modal }
   }
+
+  it('exibe a mensagem de lista vazia quando o filtro não encontra solicitações', async () => {
+    const usuario = userEvent.setup()
+    renderPagina()
+    await screen.findByText(solicitacao.nome_completo)
+    resultados = []
+    await usuario.type(screen.getByLabelText('Nome'), 'Beatriz')
+    await usuario.click(screen.getByRole('button', { name: 'Filtrar Acessos' }))
+
+    expect(
+      await screen.findByText('Nenhuma solicitação pendente encontrada.'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('0 pendências')).toHaveTextContent('0')
+    expect(screen.queryByRole('button', { name: 'Próxima página' })).toBeNull()
+  })
+
+  it('exibe um traço quando o CPF anonimizado é nulo', async () => {
+    resultados = [{ ...solicitacao, cpf_anonimizado: null }]
+    renderPagina()
+    expect(await screen.findByText('-')).toBeInTheDocument()
+  })
+
+  it('fecha a solicitação pelo X do modal', async () => {
+    const { usuario, modal } = await abrirSolicitacao()
+    await usuario.click(modal.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 
   it('permite ao gestor DICEU apenas consultar o perfil', async () => {
     const { usuario, modal } = await abrirSolicitacao('GESTOR_DICEU')
@@ -251,6 +338,31 @@ describe('PaginaGestaoNaoServidor', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Gestor de Polo')).toBeInTheDocument()
+  })
+
+  it('impede fechar durante o salvamento e informa falha sem detalhe da API', async () => {
+    let falhar!: (erro: Error) => void
+    const envio = new Promise<never>((_, reject) => {
+      falhar = reject
+    })
+    vi.spyOn(api, 'patch').mockReturnValue(envio)
+    const { usuario, modal } = await abrirSolicitacao()
+    await usuario.click(modal.getByRole('combobox', { name: 'Perfil' }))
+    await usuario.click(screen.getByRole('option', { name: 'Gestor de Polo' }))
+    await usuario.click(modal.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(modal.getByRole('button', { name: 'Salvar' })).toBeDisabled(),
+    )
+    expect(modal.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    await usuario.click(modal.getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    falhar(new Error('Falha de conexão'))
+    expect(
+      await modal.findByText(
+        'Não foi possível salvar o perfil. Tente novamente.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('mantém o modal aberto em caso de erro e permite cancelar', async () => {
