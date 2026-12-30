@@ -34,14 +34,15 @@ export function FiltrosPendencias() {
       })) ?? [],
     [dres.data],
   )
-  const opcoesUnidades = useMemo(
-    () =>
-      unidades.data?.map((unidade) => ({
-        value: unidade.codigo_eol,
-        label: `${unidade.sigla_tipo_escola} ${unidade.nome_escola}`.trim(),
-      })) ?? [],
-    [unidades.data],
-  )
+  const opcoesUnidades = useMemo(() => {
+    const unidadesPorCodigo = new Map(
+      unidades.data?.map((unidade) => [unidade.codigo_eol, unidade]),
+    )
+    return Array.from(unidadesPorCodigo.values(), (unidade) => ({
+      value: unidade.codigo_eol,
+      label: `${unidade.sigla_tipo_escola} ${unidade.nome_escola}`.trim(),
+    }))
+  }, [unidades.data])
 
   function atualizarCampo(campo: keyof Filtros, valor: string) {
     definirFiltros({ ...filtros, [campo]: valor })

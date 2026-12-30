@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AlertaErroApi } from '@/components/AlertaErroApi'
 import { Modal } from '@/components/Modal'
-import { DadosSolicitacao } from '@/components/naoServidor/GestaoNaoServidor/SolicitacaoCadastroNaoServidorCard'
+import { DadosSolicitacao } from '../DadosSolicitacao'
 import { PERFIS_ACESSO_SOLICITACAO } from '@/components/naoServidor/SolicitacaoCadastroNaoServidor/SolicitacaoCadastroNaoServidorForm/schema'
 import { TooltipPerfilAcesso } from '@/components/naoServidor/SolicitacaoCadastroNaoServidor/SolicitacaoCadastroNaoServidorForm/TooltipPerfilAcesso'
 import { Button } from '@/components/ui/button'
@@ -57,7 +57,7 @@ export function ModalSolicitacaoCadastroNaoServidor({
           : 'Consultar solicitação de acesso'
       }
       exibirBotaoFechar
-      className="rounded-sm sm:max-w-[600px]"
+      className="rounded-sm sm:max-w-150"
       tituloClassName="border-b border-border pb-4 font-sans text-xl font-bold leading-tight"
       acoesClassName="bg-background"
       onOpenChange={(aberto) => {

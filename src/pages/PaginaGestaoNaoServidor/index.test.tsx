@@ -75,15 +75,12 @@ describe('PaginaGestaoNaoServidor', () => {
         }
       }
       if (url === '/api/v1/polos/unidades-da-dre/?codigo_dre=108100') {
-        return {
-          data: [
-            {
-              codigo_eol: '501685',
-              nome_escola: 'Jardim das Flores',
-              sigla_tipo_escola: 'EMEF',
-            },
-          ],
+        const unidade = {
+          codigo_eol: '501685',
+          nome_escola: 'Jardim das Flores',
+          sigla_tipo_escola: 'EMEF',
         }
+        return { data: [unidade, { ...unidade }] }
       }
       return {
         data: {
@@ -119,6 +116,15 @@ describe('PaginaGestaoNaoServidor', () => {
     expect(screen.getByText('123.XXX.XXX-01')).toBeInTheDocument()
     expect(screen.queryByText(solicitacao.cpf)).not.toBeInTheDocument()
     expect(await screen.findByText('21')).toBeInTheDocument()
+    const consultas = vi
+      .mocked(api.get)
+      .mock.calls.filter(([url]) => url === URL)
+    expect(consultas).toHaveLength(1)
+    expect(consultas[0][1]?.params).toEqual({
+      page: 1,
+      page_size: 10,
+      status: 'pendente_analise',
+    })
     expect(
       screen.getByRole('tab', { name: 'Acessos concedidos' }),
     ).toBeDisabled()
@@ -146,6 +152,7 @@ describe('PaginaGestaoNaoServidor', () => {
     await usuario.click(screen.getByPlaceholderText('Selecione uma DRE'))
     await usuario.click(await screen.findByText('DRE Butantã'))
     await usuario.click(screen.getByPlaceholderText('Selecione a unidade'))
+    expect(await screen.findAllByRole('option')).toHaveLength(1)
     await usuario.click(
       await screen.findByRole('option', { name: 'EMEF Jardim das Flores' }),
     )
@@ -153,6 +160,7 @@ describe('PaginaGestaoNaoServidor', () => {
       screen.getByRole('button', { name: 'Data da solicitação' }),
     )
     await usuario.click(screen.getByRole('button', { name: /hoje/i }))
+    expect(useGestaoNaoServidorStore.getState().paginaAtual).toBe(2)
     await usuario.click(screen.getByRole('button', { name: 'Filtrar Acessos' }))
 
     await waitFor(() =>
@@ -168,8 +176,14 @@ describe('PaginaGestaoNaoServidor', () => {
         },
       }),
     )
-    expect(screen.getByText('21')).toBeInTheDocument()
+    expect(await screen.findByText('21')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Próxima página' }),
+    ).toBeDisabled()
     expect(useGestaoNaoServidorStore.getState().paginaAtual).toBe(1)
+    expect(api.get).toHaveBeenCalledWith(URL, {
+      params: { page: 1, page_size: 1, status: 'pendente_analise' },
+    })
     expect(api.get).toHaveBeenCalledWith(
       '/api/v1/polos/unidades-da-dre/?codigo_dre=108100',
     )
