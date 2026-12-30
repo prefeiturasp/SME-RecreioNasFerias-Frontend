@@ -215,19 +215,20 @@ export function InformacoesPorGrupo({
             { value: 'nao', label: 'Não' },
           ]}
         />
-        <FormField
-          control={control}
-          name="responsavelRetirada"
-          label={
-            <>
-              {podeIrEmboraSozinho !== 'sim' && (
+
+        {podeIrEmboraSozinho === 'nao' && (
+          <FormField
+            control={control}
+            name="responsavelRetirada"
+            label={
+              <>
                 <span className="text-destructive">* </span>
-              )}
-              Responsável por retirar na saída
-            </>
-          }
-          placeholder="Informe o responsável por retirar na saída"
-        />
+                Responsável por retirar na saída
+              </>
+            }
+            placeholder="Informe o responsável por retirar na saída"
+          />
+        )}
       </div>
 
       <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-2">

@@ -374,7 +374,7 @@ const formSchema = formSchemaRascunho.superRefine((dados, contexto) => {
       caminho: 'podeIrEmboraSozinho',
     },
     {
-      condicao: exigeRespostasDoGrupo && dados.podeIrEmboraSozinho !== 'sim',
+      condicao: exigeRespostasDoGrupo && dados.podeIrEmboraSozinho === 'nao',
       preenchido: Boolean(dados.responsavelRetirada.trim()),
       caminho: 'responsavelRetirada',
     },

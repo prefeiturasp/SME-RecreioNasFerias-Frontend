@@ -306,6 +306,10 @@ export function ParticipanteForm({
     control: form.control,
     name: ['grupo', 'tipoEstudante', 'dreCodigoEol'],
   })
+  const podeIrEmboraSozinho = useWatch({
+    control: form.control,
+    name: 'podeIrEmboraSozinho',
+  })
   const dresQuery = useGetDres()
   const polosQuery = useGetPolosElegiveis(dreCodigoEol)
   const choicesQuery = useGetValoresChoices()
@@ -727,6 +731,12 @@ export function ParticipanteForm({
     consultaCpf.isError,
     consultaCpf.isSuccess,
   ])
+
+  useEffect(() => {
+    if (podeIrEmboraSozinho === 'sim') {
+      form.setValue('responsavelRetirada', '')
+    }
+  }, [form, podeIrEmboraSozinho])
 
   function confirmarEstudanteCpf(codigoEol: string) {
     const estudante = estudantesCpf.find(
