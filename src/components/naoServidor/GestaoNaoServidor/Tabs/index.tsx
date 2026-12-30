@@ -27,7 +27,7 @@ export function TabsGestaoNaoServidor({
     )
 
   const pendencias = data?.results
-  const totalDePendencias = data?.count
+  const totalDePendencias = useMemo(() => data?.count, [data?.count])
   const totalPaginas = useMemo(
     () => Math.ceil((totalDePendencias ?? 0) / itensPorPagina),
     [totalDePendencias, itensPorPagina],
