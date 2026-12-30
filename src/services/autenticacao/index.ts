@@ -33,5 +33,5 @@ export {
   ROTA_LISTAGEM_EDICOES_PROGRAMA,
   verificarSessaoAtiva,
 } from './verificarSessaoAtiva'
-export { PERMISSOES } from './permissoes'
+export { PERMISSOES, type Permissao } from './permissoes'
 export type { PerfilUsuario, SessaoAutenticacao } from './types'

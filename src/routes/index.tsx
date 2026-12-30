@@ -17,6 +17,8 @@ import PaginaLogin from '../pages/PaginaLogin'
 import PaginaServidores from '@/pages/PaginaServidores'
 import PaginaCadastrarServidor from '@/pages/PaginaCadastrarServidor'
 import PaginaSolicitarCadastroNaoServidor from '@/pages/PaginaCadastrarNaoServidor'
+import PaginaGestaoNaoServidor from '@/pages/PaginaGestaoNaoServidor'
+
 export function RotasAplicacao() {
   return (
     <Routes>
@@ -154,6 +156,14 @@ export function RotasAplicacao() {
       <Route
         path="/solicitar-cadastro-nao-servidor"
         element={<PaginaSolicitarCadastroNaoServidor />}
+      />
+      <Route
+        path="/gestao-nao-servidor"
+        element={
+          <RotaProtegida permissao={PERMISSOES.visualizarSolicitacoesCadastro}>
+            <PaginaGestaoNaoServidor />
+          </RotaProtegida>
+        }
       />
     </Routes>
   )

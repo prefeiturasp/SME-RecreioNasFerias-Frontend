@@ -3,13 +3,14 @@ import { Navigate } from 'react-router-dom'
 import { usePermissoesUsuario } from '@/hooks/usePermissoesUsuario'
 import {
   estaAutenticado,
+  type Permissao,
   restaurarSessaoAutenticacao,
 } from '../../services/autenticacao'
 import { IndicadorCarregamento } from '../IndicadorCarregamento'
 
 type PropriedadesRotaProtegida = Readonly<{
   children: ReactNode
-  permissao?: string
+  permissao?: Permissao
 }>
 
 export function RotaProtegida({

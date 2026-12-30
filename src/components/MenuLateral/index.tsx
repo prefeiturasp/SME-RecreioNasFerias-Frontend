@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useEstadoMenuLateral } from '@/contexts/useEstadoMenuLateral'
 import { usePermissoesUsuario } from '@/hooks/usePermissoesUsuario'
 import { cn } from '@/lib/utils'
-import { PERMISSOES } from '@/services/autenticacao'
+import { PERMISSOES, type Permissao } from '@/services/autenticacao'
 import { useLocation } from 'react-router-dom'
 import { GrupoMenu } from './GrupoMenu'
 import { IconeCartaoMenu } from './IconeCartaoMenu'
@@ -23,7 +23,7 @@ type ItemMenu = {
   rotulo: string
   caminho: string
   caminhosAtivos?: readonly string[]
-  permissao: string
+  permissao: Permissao
 }
 
 const ITENS_CADASTROS: readonly ItemMenu[] = [
@@ -52,6 +52,11 @@ const ITENS_CADASTROS: readonly ItemMenu[] = [
     caminho: '/servidores',
     caminhosAtivos: ['/cadastrar-servidor', '/editar-servidor'],
     permissao: PERMISSOES.visualizarUsuarios,
+  },
+  {
+    rotulo: 'Gestão de Acessos da Rede Parceira',
+    caminho: '/gestao-nao-servidor',
+    permissao: PERMISSOES.visualizarSolicitacoesCadastro,
   },
 ]
 
