@@ -13,6 +13,8 @@ export type DadosCadastroInscricao = {
   polo: string
   tipoEstudante: string
   grupo: string
+  participanteMigranteSemCPF: boolean
+  registroNacionalMigratorio: string
   codigoEol: string
   cpf: string
   cpf_participante: string
@@ -67,6 +69,8 @@ export type Inscricao = {
   tipo_estudante_label: string
   grupo: GrupoInscricao | ''
   grupo_label: string
+  participante_migrante_sem_cpf: boolean
+  registro_nacional_migratorio?: string
   codigo_eol: string
   cpf: string
   cpf_participante: string
@@ -215,4 +219,14 @@ export type ParticipanteEol = {
   unidade_educacional_codigo_eol: string
   unidade_educacional_tipo: string
   idade: number | null
+}
+
+export type EstudanteCpf = {
+  codigo_eol: string
+  nome_participante: string
+  data_nascimento: string
+  inscricao_uuid: string | null
+  status: StatusInscricao | null
+  situacao: string
+  selecionavel: boolean
 }

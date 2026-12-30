@@ -138,6 +138,17 @@ export function FiltrosServidores() {
               </SelectItem>
             ))}
           </CampoFiltroSelect>
+
+          <CampoFiltroSelect
+            id="filtro-status"
+            rotulo="Status"
+            placeholder="Selecione um status"
+            valor={filtros.status}
+            onValorChange={(valor) => atualizarCampo('status', valor)}
+          >
+            <SelectItem value="ativo">Ativo</SelectItem>
+            <SelectItem value="inativo">Inativo</SelectItem>
+          </CampoFiltroSelect>
         </div>
 
         <div className="flex justify-end gap-2">

@@ -11,6 +11,10 @@ export function corpoInscricao(dados: DadosCadastroInscricao) {
     polo: dados.polo.trim() === '' ? null : dados.polo,
     tipo_estudante: dados.tipoEstudante,
     grupo: dados.grupo,
+    participante_migrante_sem_cpf: dados.participanteMigranteSemCPF,
+    registro_nacional_migratorio: dados.participanteMigranteSemCPF
+      ? dados.registroNacionalMigratorio
+      : '',
     codigo_eol: dados.codigoEol,
     cpf: dados.cpf,
     cpf_participante: dados.cpf_participante,

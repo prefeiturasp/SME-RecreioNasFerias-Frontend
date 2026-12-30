@@ -6,6 +6,8 @@ const dados: DadosCadastroInscricao = {
   polo: 'polo-1',
   tipoEstudante: 'ESTUDANTE_DA_REDE',
   grupo: 'BERCARIO_I',
+  participanteMigranteSemCPF: false,
+  registroNacionalMigratorio: '',
   codigoEol: '1234567',
   cpf: '12345678901',
   cpf_participante: '',
@@ -59,9 +61,34 @@ describe('corpoInscricao', () => {
       polo: 'polo-1',
       nome_participante: 'Ana Souza',
       data_nascimento: '2020-03-15',
+      participante_migrante_sem_cpf: false,
+      registro_nacional_migratorio: '',
       tipo_logradouro: 'Rua',
       pode_ir_embora_sozinho: true,
       autoriza_uso_piscina: false,
+    })
+  })
+
+  it('envia os dados migratórios somente quando o checkbox está marcado', () => {
+    expect(
+      corpoInscricao({
+        ...dados,
+        participanteMigranteSemCPF: true,
+        registroNacionalMigratorio: '123456789',
+      }),
+    ).toMatchObject({
+      participante_migrante_sem_cpf: true,
+      registro_nacional_migratorio: '123456789',
+    })
+
+    expect(
+      corpoInscricao({
+        ...dados,
+        registroNacionalMigratorio: 'valor oculto',
+      }),
+    ).toMatchObject({
+      participante_migrante_sem_cpf: false,
+      registro_nacional_migratorio: '',
     })
   })
 

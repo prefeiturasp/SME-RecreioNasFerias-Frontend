@@ -15,6 +15,8 @@ const dadosInscricaoExemplo: DadosCadastroInscricao = {
   polo: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
   tipoEstudante: 'ESTUDANTE_DA_REDE',
   grupo: 'QUATRO_A_14_ANOS',
+  participanteMigranteSemCPF: false,
+  registroNacionalMigratorio: '',
   codigoEol: '1234567',
   cpf: '12345678901',
   cpf_participante: '',
@@ -82,6 +84,8 @@ describe('atualizarInscricao', () => {
     expect(apiPutMock).toHaveBeenCalledWith(
       `/api/v1/inscricoes/${uuidInscricao}/`,
       expect.objectContaining({
+        participante_migrante_sem_cpf: false,
+        registro_nacional_migratorio: '',
         codigo_eol: '1234567',
         polo: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
         unidade_educacional: 'EMEF Teste',

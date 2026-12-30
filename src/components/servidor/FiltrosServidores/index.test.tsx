@@ -14,6 +14,7 @@ const filtrosIniciaisMock: FiltrosServidores = {
   cargo: '',
   email: '',
   perfil_acesso: '',
+  status: '',
 }
 
 const definirFiltrosMock = vi.fn()

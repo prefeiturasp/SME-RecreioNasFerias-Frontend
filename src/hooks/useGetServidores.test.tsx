@@ -44,6 +44,7 @@ describe('useGetServidores', () => {
         unidade_lotacao: 'Unidade 1',
         email: 'maria.silva@example.com',
         perfil_acesso: '',
+        status: 'ativo',
       },
       paginaAtual: 2,
       itensPorPagina: 20,
@@ -69,6 +70,7 @@ describe('useGetServidores', () => {
       unidade_lotacao: 'Unidade 1',
       cargo: 'Analista',
       email: 'maria.silva@example.com',
+      status: 'ativo',
       page: 2,
       page_size: 20,
     }

@@ -14,6 +14,7 @@ import {
   useWatch,
   type Control,
   type UseFormSetValue,
+  type UseFormTrigger,
 } from 'react-hook-form'
 import {
   IDADE_MINIMA_INVALIDA,
@@ -27,10 +28,25 @@ import {
   formataDataParaExibicao,
   formataDataParaValorDoFormulario,
 } from '@/utils/formataDataNascimentoEstudanteExterno'
+import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { FormField } from '@/components/ui/form-field'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { Info } from 'lucide-react'
 
 type InformacoesBasicasEstudanteExternoProps = {
   control: Control<FormValues>
 }
+
+type ParticipanteMigranteSemCPFProps =
+  InformacoesBasicasEstudanteExternoProps & {
+    setValue: UseFormSetValue<FormValues>
+    trigger: UseFormTrigger<FormValues>
+  }
 
 type CPFParticipanteEstudanteExternoProps =
   InformacoesBasicasEstudanteExternoProps & {
@@ -46,6 +62,10 @@ export const CPFParticipanteEstudanteExterno = ({
   readOnly = false,
 }: Readonly<CPFParticipanteEstudanteExternoProps>) => {
   const cpf = useWatch({ control, name: 'cpf_participante' })
+  const participanteMigranteSemCPF = useWatch({
+    control,
+    name: 'participanteMigranteSemCPF',
+  })
   const consultaHabilitada = useMemo(
     () => !readOnly && (cpfDaInscricao === undefined || cpf !== cpfDaInscricao),
     [cpf, cpfDaInscricao, readOnly],
@@ -98,7 +118,10 @@ export const CPFParticipanteEstudanteExterno = ({
       }}
       label={
         <>
-          <span className="text-destructive">*</span> CPF do(a) participante
+          {!participanteMigranteSemCPF && (
+            <span className="text-destructive">* </span>
+          )}
+          CPF do(a) participante
         </>
       }
       placeholder="Digite o CPF do(a) participante"
@@ -224,5 +247,68 @@ export const CPFResponsavelEstudanteExterno = ({
         }
       }}
     />
+  )
+}
+
+export const ParticipanteMigranteSemCPF = ({
+  control,
+  setValue,
+  trigger,
+}: Readonly<ParticipanteMigranteSemCPFProps>) => {
+  const participanteMigranteSemCPF = useWatch({
+    control,
+    name: 'participanteMigranteSemCPF',
+  })
+
+  return (
+    <div className="grid items-start gap-4 lg:col-span-2 lg:grid-cols-2">
+      <div className="flex items-center gap-2 lg:self-center">
+        <Controller
+          control={control}
+          name="participanteMigranteSemCPF"
+          render={({ field }) => (
+            <Checkbox
+              id="participanteMigranteSemCPF"
+              checked={field.value}
+              onCheckedChange={(checked) => {
+                const marcado = checked === true
+                field.onChange(marcado)
+                void trigger('cpf_participante')
+                if (!marcado) {
+                  setValue('registroNacionalMigratorio', '', {
+                    shouldDirty: true,
+                  })
+                }
+              }}
+            />
+          )}
+        />
+        <Label htmlFor="participanteMigranteSemCPF">
+          Participante migrante sem CPF
+        </Label>
+        <Tooltip>
+          <TooltipTrigger
+            type="button"
+            aria-label="Informação sobre participante migrante sem CPF"
+            className="inline-flex size-5 shrink-0 items-center justify-center text-placeholder"
+          >
+            <Info aria-hidden="true" className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent>
+            Marque esta opção caso o participante de fora da rede não possua
+            CPF.
+          </TooltipContent>
+        </Tooltip>
+      </div>
+
+      {participanteMigranteSemCPF && (
+        <FormField
+          control={control}
+          name="registroNacionalMigratorio"
+          label={<>Registro Nacional Migratório</>}
+          placeholder="Digite o Registro Nacional Migratório"
+        />
+      )}
+    </div>
   )
 }

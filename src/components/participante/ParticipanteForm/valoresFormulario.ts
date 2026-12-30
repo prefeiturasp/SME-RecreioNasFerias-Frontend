@@ -37,6 +37,8 @@ export function valoresFormularioDaInscricao(
   return {
     grupo: inscricao.grupo,
     tipoEstudante: inscricao.tipo_estudante,
+    participanteMigranteSemCPF: inscricao.participante_migrante_sem_cpf,
+    registroNacionalMigratorio: inscricao.registro_nacional_migratorio ?? '',
     codigoEol: inscricao.codigo_eol,
     cpf: inscricao.cpf,
     cpf_participante: inscricao.cpf_participante,

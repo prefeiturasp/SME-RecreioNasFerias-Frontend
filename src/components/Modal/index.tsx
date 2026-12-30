@@ -16,6 +16,8 @@ type ModalProps = {
   exibirBotaoFechar?: boolean
   className?: string
   tituloClassName?: string
+  cabecalhoClassName?: string
+  acoesClassName?: string
   fecharAoClicarFora?: boolean
   onOpenChange: (aberto: boolean) => void
 }
@@ -28,6 +30,8 @@ export function Modal({
   exibirBotaoFechar = false,
   className,
   tituloClassName,
+  cabecalhoClassName,
+  acoesClassName,
   fecharAoClicarFora = true,
   onOpenChange,
 }: Readonly<ModalProps>) {
@@ -40,15 +44,17 @@ export function Modal({
           fecharAoClicarFora ? undefined : (evento) => evento.preventDefault()
         }
       >
-        <DialogHeader>
+        <DialogHeader className={cabecalhoClassName}>
           <DialogTitle className={tituloClassName}>{titulo}</DialogTitle>
-          {typeof children === 'string' ? (
-            <DialogDescription>{children}</DialogDescription>
-          ) : (
-            children
-          )}
         </DialogHeader>
-        {acoes ? <DialogFooter>{acoes}</DialogFooter> : null}
+        {typeof children === 'string' ? (
+          <DialogDescription>{children}</DialogDescription>
+        ) : (
+          children
+        )}
+        {acoes ? (
+          <DialogFooter className={acoesClassName}>{acoes}</DialogFooter>
+        ) : null}
       </DialogContent>
     </Dialog>
   )
