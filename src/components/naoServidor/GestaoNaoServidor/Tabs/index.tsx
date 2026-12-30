@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { AlertaErroApi } from '@/components/AlertaErroApi'
 import { IndicadorCarregamento } from '@/components/IndicadorCarregamento'
 import { Paginacao } from '@/components/Paginacao'
@@ -27,7 +28,10 @@ export function TabsGestaoNaoServidor({
 
   const pendencias = data?.results
   const totalDePendencias = data?.count
-  const totalPaginas = Math.ceil((totalDePendencias ?? 0) / itensPorPagina)
+  const totalPaginas = useMemo(
+    () => Math.ceil((totalDePendencias ?? 0) / itensPorPagina),
+    [totalDePendencias, itensPorPagina],
+  )
 
   return (
     <Tabs defaultValue="pendencias" className="gap-0">
