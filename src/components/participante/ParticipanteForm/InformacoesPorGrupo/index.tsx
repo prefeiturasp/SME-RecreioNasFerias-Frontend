@@ -222,8 +222,8 @@ export function InformacoesPorGrupo({
             name="responsavelRetirada"
             label={
               <>
-                <span className="text-destructive">* </span>
-                Responsável por retirar na saída
+                <span className="pr-1 text-destructive">*</span>Responsável por
+                retirar na saída
               </>
             }
             placeholder="Informe o responsável por retirar na saída"
